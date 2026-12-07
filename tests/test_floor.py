@@ -11,8 +11,9 @@ import glob
 import os
 import shutil
 import subprocess
+import sys
 
-from _util import ROOT, check, done, not_checked
+from _util import ROOT, check, done
 
 print("test_floor: the code runs on Python 3.11")
 
@@ -28,10 +29,13 @@ if py311:
             bad.append(f"{os.path.relpath(path, ROOT)}: {r.stderr.strip().splitlines()[-1]}")
     check(f"all {len(files)} files compile under {py311}", not bad, "; ".join(bad))
 else:
-    import sys
     if sys.version_info[:2] == (3, 11):
         check("this interpreter is 3.11 and imported everything", True)
     else:
-        not_checked("compiling under 3.11: no python3.11 on this machine")
+        # Not a failed check: the suite's 3.11 job is where this is checked,
+        # and a 3.12 runner has no 3.11 to compile with (the first GitHub run
+        # failed here, v2026.12.4).
+        print(f"  note: no python3.11 beside Python {sys.version_info[0]}.{sys.version_info[1]}; "
+              "the 3.11 job checks the floor")
 
 done()

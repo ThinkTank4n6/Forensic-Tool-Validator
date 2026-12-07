@@ -3,6 +3,13 @@
 Releases are numbered Year.Month.Build. The build counter orders releases and
 never resets.
 
+## v2026.12.4
+
+- Fixed the test suite on GitHub's Python 3.12 job: `tests/test_floor.py`
+  failed there because the runner has no Python 3.11 to compile with. The
+  3.11 job is where the floor is checked; other versions now note that and
+  pass. No change to the program.
+
 ## v2026.12.3
 
 - **NIST test data** (`ftv/nist.py`; Reference sets › NIST test data; `ftv nist
