@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>__NAME__ __RELEASE__</title>
+<style>{styles}</style>
+</head>
+<body>
+<a class="skiplink" href="#main">Skip to the page</a>
+
+<!-- The same title bar and ribbon as Forensic Media Extractor: the name and
+     version on a line of their own, then the tabs, in the order the work
+     happens -- the program, the reference sets, the tools, the run, and
+     the records it leaves. -->
+<div class="titlebar">
+  <span class="title">__NAME__</span>
+  <span class="release" id="app-release">__RELEASE__</span>
+  <span style="flex:1;"></span>
+  <span class="badge" id="job-badge" style="display:none;"></span>
+  <span class="badge" id="key-badge" title=""></span>
+</div>
+
+<div class="ribbon">
+  <div class="ribbon-tabs" id="ribbon-tabs"></div>
+  <div class="ribbon-body">
+    <div class="ribbon-groups" id="ribbon-groups"></div>
+  </div>
+</div>
+
+<main id="main">
+
+<!-- Reference sets -->
+<section class="view" id="view-references">
+  <div class="wrap">
+    <div class="panel">
+      <h2>Reference sets</h2>
+      <p class="helpline">An image, and a list made before it was imaged of
+        every picture and video on it. A tool is judged against the list.</p>
+      <div id="ref-list" class="caselist"></div>
+    </div>
+    <div class="panel" id="ref-detail">
+      <p class="empty">Choose a reference set, or make one: <b>Build a test
+        image</b> writes a FAT32 image this program accounts for byte by
+        byte; <b>From a seeded drive</b> records the files you copy onto a
+        test drive of any file system.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Tools -->
+<section class="view" id="view-tools">
+  <div class="wrap">
+    <div class="panel">
+      <h2>Tools</h2>
+      <p class="helpline">How each tool is run. One with a command line is
+        run by this program; one without is run by you, and you give the
+        folder it exported to.</p>
+      <div id="tool-list" class="caselist"></div>
+    </div>
+    <div class="panel" id="tool-editor">
+      <p class="empty">Add a tool from the ribbon, or choose one to edit.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Validate -->
+<section class="view" id="view-validate">
+  <div class="wrap">
+    <div class="panel">
+      <h2>Run a validation</h2>
+      <div class="field"><label for="run-ref">Reference set</label>
+        <select id="run-ref"></select></div>
+      <div class="field"><label for="run-tool">Tool</label>
+        <select id="run-tool"></select></div>
+      <div id="run-manual" style="display:none;">
+        <div class="field"><label for="run-output">Folder the tool's output was exported to</label>
+          <div class="path-row"><input type="text" id="run-output">
+            <button class="secondary" data-browse="run-output" data-dirs="1">Browse…</button></div></div>
+        <div class="field"><label for="run-stated">Version, as the tool shows it</label>
+          <input type="text" id="run-stated" placeholder="e.g. 7.71.0.65"></div>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1;"><label for="run-examiner">Examiner</label>
+          <input type="text" id="run-examiner"></div>
+        <div class="field" style="flex:1;"><label for="run-agency">Agency</label>
+          <input type="text" id="run-agency"></div>
+      </div>
+      <div class="field"><label for="run-note">Reason for this run</label>
+        <input type="text" id="run-note" placeholder="e.g. new release before use on casework"></div>
+      <label class="inline"><input type="checkbox" id="run-rehash" checked>
+        Hash the image again after the run, to show the tool did not change it</label>
+      <div class="field" id="run-pass-row" style="display:none;"><label for="run-pass">Signing key passphrase</label>
+        <input type="password" id="run-pass" autocomplete="off"></div>
+      <div class="row" style="margin-top:10px;">
+        <button id="run-go">Run validation</button>
+        <button class="secondary" id="run-stop" style="display:none;">Cancel</button>
+      </div>
+      <div class="progress-outer"><div class="progress-inner" id="run-bar"></div></div>
+      <div class="status" id="run-status" aria-live="polite">Idle.</div>
+      <div class="err" id="run-err"></div>
+    </div>
+    <div class="panel" id="run-result">
+      <h2>Result</h2>
+      <p class="empty">The result of the run appears here, with its report.
+        Every run is signed and logged, including a run that fails.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Records -->
+<section class="view" id="view-records">
+  <div class="wrap single">
+    <div class="panel">
+      <div class="row" style="align-items:center;">
+        <h2 style="margin:0;flex:1;">Validation log</h2>
+        <span id="chain-state" class="pill muted">chain not checked</span>
+      </div>
+      <p class="helpline" style="margin-top:8px;">Every run on this machine,
+        newest first. Lines are appended and never edited; each carries the
+        hash of the one before it, so a line taken out or changed breaks the
+        chain from there on.</p>
+      <div class="table-wrap">
+        <table><thead><tr><th>#</th><th>When (UTC)</th><th>Tool</th><th>Version</th>
+          <th>Reference set</th><th>Outcome</th><th>Signed</th><th></th></tr></thead>
+          <tbody id="log-rows"></tbody></table>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="toast" id="toast" style="display:none;" role="status" aria-live="polite">
+  <span id="toast-text"></span>
+  <span class="toast-acts"><button class="secondary tiny" id="toast-close" aria-label="Close this message">✕</button></span>
+</div>
+
+<!-- Build a test image -->
+<div class="modal-overlay" id="build-modal" role="dialog" aria-labelledby="build-title">
+  <div class="modal">
+    <div class="modal-head"><span id="build-title">Build a test image</span>
+      <button class="secondary" data-close="build-modal">✕</button></div>
+    <div class="body">
+      <p class="helpline">Writes a FAT32 image and records every file on it:
+        allocated files in nested folders with long names, a picture and a
+        video in two fragments, deleted files, a deleted file in two
+        fragments, and files in free space with no directory entry. Pictures
+        are JPEG, PNG, GIF, BMP and WebP; videos are AVI (Motion JPEG) and
+        QuickTime (Photo-JPEG), all of which decode.</p>
+      <div class="field"><label for="build-name">Name</label>
+        <input type="text" id="build-name" value="FAT32 reference (built)"></div>
+      <div class="field"><label for="build-folder">Folder for the set <span class="hint">empty for this machine's data folder</span></label>
+        <div class="path-row"><input type="text" id="build-folder">
+          <button class="secondary" data-browse="build-folder" data-dirs="1">Browse…</button></div></div>
+      <div class="row">
+        <div class="field" style="width:140px;"><label for="build-size">Volume size (MiB)</label>
+          <input type="number" id="build-size" value="64" min="40" max="4096"></div>
+        <label class="inline" style="margin-top:20px;"><input type="checkbox" id="build-part" checked>
+          In an MBR partition at sector 2048, as Windows formats a USB stick</label>
+      </div>
+      <div class="err" id="build-err"></div>
+      <div class="actions"><button class="secondary" data-close="build-modal">Cancel</button>
+        <button id="build-go">Build</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- From a seeded drive -->
+<div class="modal-overlay" id="seed-modal" role="dialog" aria-labelledby="seed-title">
+  <div class="modal">
+    <div class="modal-head"><span id="seed-title">A reference set from a seeded drive</span>
+      <button class="secondary" data-close="seed-modal">✕</button></div>
+    <div class="body">
+      <p class="helpline">For a file system this program cannot build (NTFS,
+        exFAT, APFS, HFS+, ext4) or a real device:</p>
+      <ol class="steps">
+        <li>Put the pictures and videos for the test in a folder, and make the set from it here. Every file is hashed and copied into the set now, before anything else happens.</li>
+        <li>Wipe the test drive, format it, and copy the folder onto it.</li>
+        <li>Delete the files you want tested as deleted, and mark them so in the set.</li>
+        <li>Image the drive with your usual tool, and attach the image to the set.</li>
+      </ol>
+      <div class="field"><label for="seed-dir">Folder of files to put on the drive</label>
+        <div class="path-row"><input type="text" id="seed-dir">
+          <button class="secondary" data-browse="seed-dir" data-dirs="1">Browse…</button></div></div>
+      <div class="field"><label for="seed-name">Name</label>
+        <input type="text" id="seed-name" placeholder="e.g. NTFS 32 GB USB, Windows 11"></div>
+      <div class="field"><label for="seed-folder">Folder for the set <span class="hint">empty for this machine's data folder</span></label>
+        <div class="path-row"><input type="text" id="seed-folder">
+          <button class="secondary" data-browse="seed-folder" data-dirs="1">Browse…</button></div></div>
+      <div class="err" id="seed-err"></div>
+      <div class="actions"><button class="secondary" data-close="seed-modal">Cancel</button>
+        <button id="seed-go">Make the set</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- NIST test data -->
+<div class="modal-overlay" id="nist-modal" role="dialog" aria-labelledby="nist-title">
+  <div class="modal" style="width:min(860px,94vw);">
+    <div class="modal-head"><span id="nist-title">NIST test data</span>
+      <button class="secondary" data-close="nist-modal">✕</button></div>
+    <div class="body">
+      <p class="helpline">Test images from NIST's CFReDS project. The list of files and
+        any hashes NIST publishes are read from NIST's own pages when you download, and
+        the pages are saved with the files. A file is called <b>verified</b> only when
+        NIST publishes a hash for it and the download has that hash.</p>
+      <div class="field" id="nist-pass-row" style="display:none;"><label for="nist-pass">Signing key passphrase</label>
+        <input type="password" id="nist-pass" autocomplete="off"></div>
+      <div id="nist-list"></div>
+      <div class="progress-outer"><div class="progress-inner" id="nist-bar"></div></div>
+      <div class="status" id="nist-status" aria-live="polite"></div>
+      <div class="err" id="nist-err"></div>
+      <div id="nist-result"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Attach an image -->
+<div class="modal-overlay" id="attach-modal" role="dialog" aria-labelledby="attach-title">
+  <div class="modal">
+    <div class="modal-head"><span id="attach-title">Attach the drive's image</span>
+      <button class="secondary" data-close="attach-modal">✕</button></div>
+    <div class="body">
+      <p class="helpline">The image is hashed now and its hash recorded; every
+        run checks it again before the tool is started.</p>
+      <div class="field"><label for="attach-image">Image file</label>
+        <div class="path-row"><input type="text" id="attach-image" placeholder="drive.E01, drive.dd">
+          <button class="secondary" data-browse="attach-image">Browse…</button></div></div>
+      <div class="field"><label for="attach-fs">File system on it</label>
+        <input type="text" id="attach-fs" placeholder="e.g. NTFS, Windows 11 quick format"></div>
+      <div class="err" id="attach-err"></div>
+      <div class="actions"><button class="secondary" data-close="attach-modal">Cancel</button>
+        <button id="attach-go">Hash and attach</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="modal-overlay" id="settings-modal" role="dialog" aria-labelledby="settings-title">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head"><span id="settings-title">Settings</span>
+      <button class="secondary" data-close="settings-modal">✕</button></div>
+    <div class="body">
+      <p class="helpline">What this machine remembers, so it is typed once
+        rather than into every run.</p>
+      <div class="row">
+        <div class="field" style="flex:1;"><label for="set-examiner">Examiner</label>
+          <input type="text" id="set-examiner" placeholder="Det. A. Example"></div>
+        <div class="field" style="flex:1;"><label for="set-agency">Agency</label>
+          <input type="text" id="set-agency" placeholder="County DA — CID"></div>
+      </div>
+      <p class="hint">Kept in <span class="mono" id="set-where"></span></p>
+      <div class="actions"><button id="set-save">Save</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Signing key -->
+<div class="modal-overlay" id="key-modal" role="dialog" aria-labelledby="key-title">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-head"><span id="key-title">Signing key</span>
+      <button class="secondary" data-close="key-modal">✕</button></div>
+    <div class="body" id="key-body"></div>
+  </div>
+</div>
+
+<!-- Verify a record -->
+<div class="modal-overlay" id="verify-modal" role="dialog" aria-labelledby="verify-title">
+  <div class="modal" style="max-width:640px;">
+    <div class="modal-head"><span id="verify-title">Verify a record</span>
+      <button class="secondary" data-close="verify-modal">✕</button></div>
+    <div class="body">
+      <p class="helpline">A record.json, or a report.html, which carries its
+        record. Checks that it is unchanged since it was signed, and shows
+        which key signed it.</p>
+      <div class="field"><div class="path-row"><input type="text" id="verify-path">
+        <button class="secondary" data-browse="verify-path">Browse…</button>
+        <button id="verify-go">Verify</button></div></div>
+      <div class="err" id="verify-err"></div>
+      <div id="verify-result"></div>
+    </div>
+  </div>
+</div>
+
+<!-- About -->
+<div class="modal-overlay" id="about-modal" role="dialog" aria-labelledby="about-title">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head"><span id="about-title">About</span>
+      <button class="secondary" data-close="about-modal">✕</button></div>
+    <div class="body">
+      <p><b>__NAME__</b> __RELEASE__</p>
+      <p class="helpline">Runs a forensic tool against an image whose contents
+        were written down before it was made, hashes what the tool returns
+        itself, and keeps a signed record of the result.</p>
+      <p class="helpline">Copyright (c) 2026 Christopher A. Tankelewicz
+        (ThinkTank4n6). MIT License; provided "as is", without warranty of any kind.</p>
+      <p class="hint">Data folder: <span class="mono" id="about-data"></span></p>
+    </div>
+  </div>
+</div>
+
+<!-- Browse -->
+<div class="modal-overlay" id="browse-modal">
+  <div class="modal">
+    <div class="modal-head"><span id="browse-title">Choose</span>
+      <button class="secondary" data-close="browse-modal">✕</button></div>
+    <div class="row" style="padding:10px 16px 0;">
+      <button class="secondary" id="browse-up" style="padding:6px 10px;">↑</button>
+      <input type="text" id="browse-path">
+      <button class="secondary" id="browse-goto">Go</button>
+      <button class="secondary" id="browse-newdir" style="white-space:nowrap;">New folder</button>
+    </div>
+    <div id="browse-roots" style="padding:8px 16px 0; display:flex; gap:6px; flex-wrap:wrap;"></div>
+    <div class="modal-list" id="browse-list"></div>
+    <div class="modal-foot">
+      <span class="hint" id="browse-sel" style="margin:0;">Nothing selected.</span>
+      <span>
+        <button class="secondary" id="browse-pick-dir">Use this folder</button>
+        <button id="browse-pick" disabled>Select file</button>
+      </span>
+    </div>
+  </div>
+</div>
+
+<script>const TOKEN = "__TOKEN__";</script>
+<script>{script}</script>
+</body>
+</html>

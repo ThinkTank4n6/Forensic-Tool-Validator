@@ -1,0 +1,22 @@
+[project]
+name = "forensic-tool-validator"
+version = "2026.12.3"
+description = "Black-box validation of forensic tools against reference images whose contents were recorded in advance, with signed records."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Christopher A. Tankelewicz (ThinkTank4n6)"}]
+requires-python = ">=3.11"
+dependencies = ["flask>=3.0", "waitress>=3.0", "pillow>=10.0", "cryptography>=42.0"]
+
+[project.scripts]
+ftv = "ftv.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["ftv", "ftv.web"]
+
+[tool.setuptools.package-data]
+ftv = ["VERSION", "web/ui/*"]

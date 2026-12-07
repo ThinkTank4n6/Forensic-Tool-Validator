@@ -1,0 +1,2 @@
+# For the test suite: the browser test drives the page in Chromium.
+playwright>=1.40

@@ -1,0 +1,109 @@
+name: Windows Release Build
+
+# Pushing a tag v* builds the portable folder and attaches
+#   FTV-<tag>-windows.zip          the folder, zipped
+#   FTV-<tag>-windows.zip.sha256   its SHA-256
+# to the GitHub Release for that tag, making the release if there is none.
+# "Run workflow" on the Actions tab builds the same thing as a downloadable
+# artifact without publishing anything.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --prefer-binary -r requirements.txt
+          python -m pip install --prefer-binary pyinstaller
+
+      # PyInstaller bundles what imports at build time and only warns about
+      # the rest: a build without cryptography would sign nothing and say so
+      # only when an examiner ran it.
+      - name: Refuse a build missing a part
+        shell: python
+        run: |
+          import importlib, sys
+          needed = {"flask": "the interface", "waitress": "the server",
+                    "PIL": "building test media", "cryptography": "signing records"}
+          missing = []
+          for module, what in needed.items():
+              try:
+                  importlib.import_module(module)
+                  print(f"  {module:<13} yes  {what}")
+              except Exception as exc:
+                  print(f"  {module:<13} NO   {what}: {exc}")
+                  missing.append(module)
+          sys.exit(f"Not building without: {', '.join(missing)}" if missing else 0)
+
+      - name: The tag is the version in VERSION
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $v = 'v' + (Get-Content VERSION).Trim()
+          if ($v -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME but VERSION says $v" }
+
+      - name: Build the portable folder
+        run: python build_exe.py --clean
+
+      - name: The built program starts and reports itself
+        run: |
+          dist\ForensicToolValidator\ForensicToolValidator.exe version
+          dist\ForensicToolValidator\ForensicToolValidator.exe doctor
+          dist\ForensicToolValidator\ForensicToolValidator.exe nist list
+
+      - name: The built program builds a reference set
+        run: dist\ForensicToolValidator\ForensicToolValidator.exe build-reference --out "$env:RUNNER_TEMP\ref"
+        shell: pwsh
+
+      - name: Zip it, with its hash
+        id: pack
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v' + (Get-Content VERSION).Trim() }
+          $name = "FTV-$tag-windows.zip"
+          Copy-Item packaging\README_FIRST.txt dist\ForensicToolValidator\
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md dist\ForensicToolValidator\
+          Push-Location dist
+          7z a -tzip -mx=5 "..\$name" ForensicToolValidator | Out-Null
+          Pop-Location
+          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Out-File -Encoding ascii "$name.sha256"
+          Write-Host "$name  $hash"
+          "name=$name" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+
+      - name: Keep it as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ftv-windows
+          path: |
+            ${{ steps.pack.outputs.name }}
+            ${{ steps.pack.outputs.name }}.sha256
+          retention-days: 30
+
+      - name: Attach it to the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.pack.outputs.name }}
+            ${{ steps.pack.outputs.name }}.sha256
