@@ -1,6 +1,7 @@
 """NIST CFReDS test data: fetched, checked, and written down.
 
-Three of NIST's public data sets are known here. For each, the files to
+Four of NIST's public data sets are known here. One the examiner downloads
+and supplies, as NIST keeps it on Google Drive. For the rest, the files to
 fetch are read from NIST's own page at the time of the fetch, never from
 a list kept in this program, and so are the hashes NIST publishes. The
 page itself is saved beside the files with its own hash, so a manifest
@@ -94,6 +95,18 @@ CATALOG = {
              "links": r"/dfr-images/[^/]+\.(?:dd\.bz2|pdf)$"},
         ],
     },
+    "carving-graphic": {
+        "title": "File carving graphic files (2023), with HEIC",
+        "about": "Eighteen dd images of GIF, HEIC, TIFF, JPG, BMP and PNG pictures, "
+                 "each whole on a sector boundary, whole off it, and fragmented; "
+                 "NIST's layout document; and the original files. NIST keeps the zip "
+                 "on Google Drive, so download it yourself from the links at "
+                 "cfreds.nist.gov/all/NIST/FileCarvingGraphicFiles.",
+        "publishes_hashes": False,
+        "pages": [],
+        "supplied": {"file": "file-carving-graphic-files-cftt-test-data.zip",
+                     "url": "https://cfreds.nist.gov/all/NIST/FileCarvingGraphicFiles"},
+    },
 }
 
 STATUS_WORDS = {
@@ -112,6 +125,12 @@ UNPUBLISHED_NOTE = (
     "on this machine when each file was first downloaded over HTTPS from NIST's "
     "host. They show that a file has not changed since; they do not show that it "
     "is the file NIST published.")
+
+SUPPLIED_NOTE = (
+    "NIST publishes no hash for this file and does not keep it on its own host. It was "
+    "downloaded by hand and supplied to this program, which did not see where it came "
+    "from. The hashes show that it has not changed since; they do not show that it is "
+    "the file NIST published.")
 
 
 class NistError(Exception):
@@ -257,7 +276,7 @@ def _local_name(url_path: str, role: str) -> tuple[str, str] | None:
     if not parts or not all(_SEGMENT.match(p) and ".." not in p for p in parts[-2:]):
         return None
     base = parts[-1]
-    if base.lower().endswith(".pdf"):
+    if base.lower().endswith(".pdf") and role != "original":   # D1.pdf is a test file
         return f"layout/{base}", "layout"
     if role == "original" and len(parts) >= 2:
         return f"originals/{parts[-2]}/{base}", role
@@ -350,6 +369,9 @@ def discover(dataset: str, folder: str, net: Net, catalog=CATALOG,
                 raise NistError(f"two different links on NIST's pages would both be "
                                 f"kept as {rel}: {files[rel]['url']} and {full}")
             files[rel] = {"name": rel, "url": full, "role": role, "listed_on": url}
+    if own := ds.get("supplied"):
+        files[own["file"]] = {"name": own["file"], "url": own["url"], "role": "archive",
+                              "listed_on": own["url"]}
     return {"pages": pages, "files": files, "published": published,
             "conflicts": conflicts, "refused": sorted(set(refused))}
 
@@ -595,7 +617,8 @@ def _fetch(dataset, folder, only, do_unpack, recheck, local, passphrase, job, ne
         "created": old.get("created") or now(),
         "harness": {"name": NAME, "version": version()},
         "pages": found["pages"], "links_refused": found["refused"],
-        "notes": [] if ds["publishes_hashes"] else [UNPUBLISHED_NOTE],
+        "notes": [] if ds["publishes_hashes"] else
+                 [SUPPLIED_NOTE if ds.get("supplied") else UNPUBLISHED_NOTE],
         "files": [],
     }
     todo = sorted(found["files"])
@@ -618,8 +641,18 @@ def _fetch(dataset, folder, only, do_unpack, recheck, local, passphrase, job, ne
             continue
         base = os.path.basename(rel)
         exists = os.path.isfile(target)
+        # Only NIST's own packaging is unpacked. The original test files
+        # include archives (arc4.tar, arc7.zip); those are the test
+        # content and stay exactly as they are.
+        packed = (do_unpack and entry["role"] in ("image", "archive")
+                  and base.lower().endswith((".bz2", ".tbz2", ".zip")))
         settled = (exists and prev and prev.get("status") in ("verified", "unpublished")
-                   and os.path.getsize(target) == prev.get("size"))
+                   and os.path.getsize(target) == prev.get("size")
+                   # Fetched without unpacking, or unpacked and since deleted
+                   # for room: asked for again, it is unpacked again.
+                   and (not packed or prev.get("unpacked") and all(
+                       os.path.isfile(os.path.join(folder, *m["path"].split("/")))
+                       for m in prev["unpacked"])))
         if settled and not recheck:
             man["files"].append(prev)
             continue
@@ -637,6 +670,9 @@ def _fetch(dataset, folder, only, do_unpack, recheck, local, passphrase, job, ne
             job.update(f"Copying {base}", span[0])
             shutil.copyfile(src, target)
             entry["http"] = {"taken_from": src}
+        elif ds.get("supplied"):
+            raise NistError(f"NIST does not keep {base} on its own host. Download it from "
+                            f"{link['url']} and give the folder it is in.")
         else:
             entry["http"] = _download(net, link["url"], target, job, base,
                                       (span[0], span[0] + (span[1] - span[0]) * 0.8))
@@ -652,12 +688,7 @@ def _fetch(dataset, folder, only, do_unpack, recheck, local, passphrase, job, ne
             os.makedirs(os.path.dirname(away), exist_ok=True)
             os.replace(target, away)
             entry["moved_to"] = f"rejected/{base}"
-        elif do_unpack and entry["status"] in ("verified", "unpublished") \
-                and entry["role"] in ("image", "archive") \
-                and base.lower().endswith((".bz2", ".tbz2", ".zip")):
-            # Only NIST's own packaging is unpacked. The original test files
-            # include archives (arc4.tar, arc7.zip); those are the test
-            # content and stay exactly as they are.
+        elif packed and entry["status"] in ("verified", "unpublished"):
             try:
                 entry["unpacked"], entry["unpack_skipped"] = unpack(target, folder, rel, job)
             except InterruptedError:
@@ -743,6 +774,7 @@ def status(catalog=CATALOG) -> list[dict]:
         man = load_manifest(folder) if os.path.isdir(folder) else None
         out.append({"id": key, "title": ds["title"], "about": ds["about"],
                     "publishes_hashes": ds["publishes_hashes"],
+                    "supplied": (ds.get("supplied") or {}).get("file", ""),
                     "pages": [p["url"] for p in ds["pages"]], "folder": folder,
                     "summary": (man or {}).get("summary"),
                     "updated": (man or {}).get("updated"),

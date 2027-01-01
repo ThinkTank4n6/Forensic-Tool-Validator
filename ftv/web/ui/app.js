@@ -107,7 +107,7 @@ function selectedTool() { return S && S.tools.find(t => t.id === ui.toolSel); }
 function ribbonDefinition() {
   const ref = selectedRef();
   const haveRef = !!ref && !ref.missing;
-  const seeded = haveRef && ref.how_built !== "built";
+  const seeded = haveRef && ref.how_built === "seeded drive";
   const tool = selectedTool();
   const running = !!ui.runJob;
   const last = ui.lastRun;
@@ -286,7 +286,7 @@ function renderRefDetail() {
   const d = ui.refDetail;
   if (!d) return;
   const s = d.summary;
-  const built = d.how_built === "built";
+  const built = d.how_built !== "seeded drive";
   const groups = Object.keys(S.states).filter(k => (s.by_state || {})[k] || k in (d.acceptance || {}));
   const acc = d.acceptance || {};
   const rows = d.expected.map(e => {
@@ -302,7 +302,7 @@ function renderRefDetail() {
     <div class="row" style="align-items:center;"><h2 style="margin:0;flex:1;">${esc(d.name)}</h2>
       ${s.has_source ? `<span class="pill ok">image recorded</span>` : `<span class="pill warn">no image yet — Attach image</span>`}</div>
     <div class="kv">
-      <span class="k">How it was made</span><span class="v plain">${built ? "Built by this program" : "Seeded drive"}${d.created_by ? `, by ${esc(d.created_by)}` : ""}, ${esc(d.created)}</span>
+      <span class="k">How it was made</span><span class="v plain">${{"built": "Built by this program", "NIST layout": "From NIST's image and layout"}[d.how_built] || "Seeded drive"}${d.created_by ? `, by ${esc(d.created_by)}` : ""}, ${esc(d.created)}</span>
       <span class="k">File system</span><span class="v plain">${esc(d.filesystem || "not stated")}</span>
       <span class="k">Image</span><span class="v">${esc(s.source_path || "—")}</span>
       <span class="k">Image size</span><span class="v plain">${s.source_size ? fmtSize(s.source_size) : "—"}</span>
@@ -319,9 +319,9 @@ function renderRefDetail() {
       ${groups.map(g => `<tr><td class="plain">${esc(S.states[g])}</td><td>${(s.by_state || {})[g] || 0}</td>
         <td><input type="number" min="0" max="100" step="1" data-acc="${g}" value="${acc[g] ?? ""}"></td></tr>`).join("")}
     </tbody></table>
-    ${(d.seed_notes || []).map(n => `<p class="hint" style="color:var(--warn);">${esc(n)}</p>`).join("")}
+    ${(d.seed_notes || []).concat(d.layout_notes || [], (d.left_out || []).map(x => `Left out: ${x.path}: ${x.why}.`)).map(n => `<p class="hint" style="color:var(--warn);">${esc(n)}</p>`).join("")}
     <div class="row" style="margin:10px 0 14px;"><button id="rd-save">Save changes</button>
-      <span class="hint" style="align-self:center;">${built ? "The files on a built image are where they were put, so their states are fixed." : "Mark each file as you left it on the drive before imaging."}</span></div>
+      <span class="hint" style="align-self:center;">${built ? "The files on this image are where they were put, so their states are fixed." : "Mark each file as you left it on the drive before imaging."}</span></div>
     <div class="section">Expected files (${d.expected.length})</div>
     <div class="table-wrap" style="max-height:460px;"><table>
       <thead><tr><th>Path on the image</th><th>Format</th><th>State</th><th>Size</th><th>SHA-256</th></tr></thead>
@@ -367,7 +367,8 @@ $("build-go").onclick = async () => {
   try {
     const {job} = await api("/api/references/build", {
       name: $("build-name").value, folder: $("build-folder").value,
-      size_mb: Number($("build-size").value), partitioned: $("build-part").checked});
+      size_mb: Number($("build-size").value), partitioned: $("build-part").checked,
+      media_dir: $("build-media").value});
     closeModal("build-modal");
     const done = await watch(job);
     if (done.state !== "done") return toast(done.error, true);
@@ -426,9 +427,12 @@ async function renderNist() {
         <span class="pill ${d.publishes_hashes ? "ok" : "warn"}">${d.publishes_hashes ? "NIST publishes hashes" : "no hashes published by NIST"}</span></div>
       <div class="hint" style="margin:2px 0 6px;">${esc(d.about)}</div>
       <div class="hint">${here}</div>
+      ${d.supplied ? `<div class="path-row" style="margin-top:8px;"><input type="text" id="nist-local" placeholder="Folder holding ${esc(d.supplied)}" aria-label="Folder holding ${esc(d.supplied)}">
+        <button class="secondary" data-browse="nist-local" data-dirs="1">Browse…</button></div>` : ""}
       <div class="row" style="margin-top:8px;align-items:center;">
         <input type="text" data-only placeholder="all files, or a pattern such as dfr-0[1-5]-fat*  L0_*" style="flex:1;" aria-label="Which files of ${esc(d.title)}">
-        <button class="small" data-fetch>Download</button>
+        <button class="small" data-fetch>${d.supplied ? "Take the zip" : "Download"}</button>
+        <button class="secondary small" data-refs title="Makes a reference set for each unpacked image that matches, from NIST's layout" ${s ? "" : "disabled"}>Make reference sets</button>
         <button class="secondary small" data-check ${s ? "" : "disabled"}>Check</button>
         <button class="secondary small" data-folder="${esc(d.folder)}" ${s ? "" : "disabled"}>Folder</button>
       </div></div>`;
@@ -436,7 +440,10 @@ async function renderNist() {
   $("nist-list").querySelectorAll("[data-nist]").forEach(box => {
     const id = box.dataset.nist;
     box.querySelector("[data-fetch]").onclick = () => nistRun("/api/nist/fetch",
-      {dataset: id, only: box.querySelector("[data-only]").value, passphrase: $("nist-pass").value});
+      {dataset: id, only: box.querySelector("#nist-local") ? "" : box.querySelector("[data-only]").value,
+        local: (box.querySelector("#nist-local") || {}).value || "", passphrase: $("nist-pass").value});
+    box.querySelector("[data-refs]").onclick = () => nistRun("/api/nist/reference",
+      {dataset: id, only: box.querySelector("[data-only]").value});
     box.querySelector("[data-check]").onclick = () => nistRun("/api/nist/verify", {dataset: id});
     box.querySelector("[data-folder]").onclick = e => openPath(e.target.dataset.folder).catch(x => toast(x.message, true));
   });
@@ -455,6 +462,13 @@ async function nistRun(path, body) {
     $("nist-status").textContent = "";
     if (done.state !== "done") { $("nist-err").textContent = done.state === "cancelled" ? "Canceled." : done.error; return; }
     const r = done.result;
+    if (r.made) {
+      $("nist-result").innerHTML = `<div class="outcomebox ${r.made.length ? "ok" : "bad"}"><h3>${r.made.length} reference set(s) made</h3>` +
+        r.made.map(m => `<div>${esc(m.name)}: ${m.expected} expected, ${m.left_out} left out, ${m.notes.length} place(s) where NIST's layout and image disagree</div>`).join("") +
+        r.skipped.map(x => `<div class="hint">Not made: ${esc(x.image)}: ${esc(x.why)}</div>`).join("") + "</div>";
+      await refresh();
+      return;
+    }
     const s = r.summary || {};
     const lines = (r.problems || []).map(p => `<div>${esc(typeof p === "string" ? p : `${p.name}: ${p.why}`)}</div>`).join("");
     $("nist-result").innerHTML = `<div class="outcomebox ${r.ok ? "ok" : "bad"}">

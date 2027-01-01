@@ -190,6 +190,7 @@ class Fat32Image:
         self.data_start = (self.reserved + self.nfats * fatsz) * SECTOR
         self.vol = bytearray(self.total * SECTOR)
         self.next = 2
+        self.dir_clusters: dict[str, int] = {}         # folders needing more than 8
         self.label = label.upper()[:11].ljust(11).encode("ascii")
         self.root = self._new_dir("/", None)
 
@@ -221,7 +222,7 @@ class Fat32Image:
 
     # -- directories --------------------------------------------------------
     def _new_dir(self, path: str, parent: _Dir | None) -> _Dir:
-        d = _Dir(path, self.take(8), parent)
+        d = _Dir(path, self.take(self.dir_clusters.get(path, 8)), parent)
         self.chain(d.clusters)
         if parent is None:
             vol = bytearray(32)
@@ -333,13 +334,33 @@ class Fat32Image:
         return self._mbr() + b"\0" * (self.base - SECTOR) + bytes(self.vol)
 
 
+def _dir_clusters(files: list[str]) -> dict[str, int]:
+    """Clusters each folder needs: a file or folder takes one entry and one
+    more for every 13 characters of its name."""
+    names = set()
+    for path in files:
+        while path and path != "/":
+            names.add(path)
+            path = path.rpartition("/")[0]
+    entries: dict[str, int] = {}
+    for path in names:
+        folder, _, name = path.rpartition("/")
+        entries[folder or "/"] = entries.get(folder or "/", 2) + 2 + len(name.encode("utf-16-le")) // 26
+    return {folder: max(8, -(-n * 32 // SECTOR)) for folder, n in entries.items()}
+
+
 def build(out_path: str, size_mb: int = 64, layout=None, partitioned: bool = True,
-          first_number: int = 1) -> tuple[list[dict], list[dict]]:
+          first_number: int = 1, media=()) -> tuple[list[dict], list[dict]]:
     """Write the image to `out_path`. Returns (expected, contents), where
     contents are (sha256, bytes) for every expected file, so the reference
-    can keep a copy to judge partial recoveries against."""
-    layout = layout or STANDARD_LAYOUT
+    can keep a copy to judge partial recoveries against. `media` is
+    (path on the image, format, file to read): each is put on it whole and
+    deleted."""
+    layout = list(layout or STANDARD_LAYOUT) + [
+        (path, fmt, "deleted", source, "") for path, fmt, source in media]
+    sources = {path for path, *_ in media}
     fs = Fat32Image(size_mb, partitioned=partitioned)
+    fs.dir_clusters = _dir_clusters([path for path, *_ in media])
     for folder in sorted({p.rpartition("/")[0] for p, *_ in layout if p}):
         fs.folder(folder or "/")
 
@@ -349,8 +370,12 @@ def build(out_path: str, size_mb: int = 64, layout=None, partitioned: bool = Tru
     n = first_number
     decoys = list(DECOYS)
     for path, fmt, state, size, notes in layout:
-        data = media_samples.make(fmt, n, size)
-        n += 1
+        if path in sources:
+            with open(size, "rb") as fh:
+                data = fh.read()
+        else:
+            data = media_samples.make(fmt, n, size)
+            n += 1
         digest = hash_bytes(data)
         if digest["sha256"] in seen:
             raise AssertionError("two reference files share bytes")
@@ -402,7 +427,7 @@ def _entry(path, fmt, state, notes, digest, fs: Fat32Image, flat, pieces) -> dic
         "path": path,
         "name": path.rpartition("/")[2] if path.startswith("/") else "",
         "format": fmt,
-        "kind": media_samples.KIND[fmt],
+        "kind": media_samples.SNIFF_KIND[fmt],
         "state": state,
         "notes": notes,
         "size": digest["size"],

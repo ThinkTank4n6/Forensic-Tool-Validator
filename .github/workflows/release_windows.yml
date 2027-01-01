@@ -44,7 +44,8 @@ jobs:
         run: |
           import importlib, sys
           needed = {"flask": "the interface", "waitress": "the server",
-                    "PIL": "building test media", "cryptography": "signing records"}
+                    "PIL": "building test media", "cryptography": "signing records",
+                    "pypdf": "reading NIST's layout document"}
           missing = []
           for module, what in needed.items():
               try:

@@ -17,7 +17,7 @@ a = Analysis(
     [os.path.join(ROOT, "launch.py")],
     pathex=[ROOT],
     datas=datas,
-    hiddenimports=["ftv.web.app", "waitress", "cryptography.hazmat.primitives.asymmetric.ed25519"],
+    hiddenimports=["ftv.web.app", "waitress", "pypdf", "cryptography.hazmat.primitives.asymmetric.ed25519"],
     excludes=["tkinter", "matplotlib", "numpy", "pytest"],
 )
 pyz = PYZ(a.pure)

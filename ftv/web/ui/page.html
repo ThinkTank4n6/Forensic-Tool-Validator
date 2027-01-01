@@ -158,6 +158,9 @@
         <label class="inline" style="margin-top:20px;"><input type="checkbox" id="build-part" checked>
           In an MBR partition at sector 2048, as Windows formats a USB stick</label>
       </div>
+      <div class="field"><label for="build-media">Folder of your own pictures and videos to delete on it <span class="hint">optional; the volume grows to fit, up to 1 GB</span></label>
+        <div class="path-row"><input type="text" id="build-media">
+          <button class="secondary" data-browse="build-media" data-dirs="1">Browse…</button></div></div>
       <div class="err" id="build-err"></div>
       <div class="actions"><button class="secondary" data-close="build-modal">Cancel</button>
         <button id="build-go">Build</button></div>

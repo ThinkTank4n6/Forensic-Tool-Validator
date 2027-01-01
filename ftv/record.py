@@ -335,7 +335,17 @@ def render(rec: dict) -> str:
                  ("Image SHA-256", src.get("sha256"))]:
         mono = " class='mono'" if k.startswith(("Image ", "Reference set ID")) else ""
         out.append(f"<tr><td class='k'>{_e(k)}</td><td{mono}>{_e(v)}</td></tr>")
+    if ref.get("layout"):
+        out.append(f"<tr><td class='k'>NIST layout</td><td class='mono'>{_e(ref['layout']['file'])}, "
+                   f"SHA-256 {_e(ref['layout']['sha256'])}</td></tr>")
     out.append("</table>")
+    for heading, lines in (
+            ("Where NIST's layout and its image disagree", ref.get("layout_notes") or []),
+            ("Files NIST lists that this set does not judge",
+             [f"{x['path']}: {x['why']}" for x in ref.get("left_out") or []])):
+        if lines:
+            out.append(f"<h3>{heading} ({len(lines)})</h3><ul class='small'>"
+                       + "".join(f"<li>{_e(x)}</li>" for x in lines) + "</ul>")
 
     out.append("<h2>The image before and after</h2><table>")
     before, after = integ.get("before") or {}, integ.get("after") or {}

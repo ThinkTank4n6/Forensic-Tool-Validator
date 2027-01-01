@@ -156,7 +156,13 @@ its details, criteria and files.
 | Volume size | 64 MiB is enough; 40 MiB is the smallest that is FAT32 by the specification. |
 | In an MBR partition | On: the volume starts at sector 2048, as Windows formats a USB stick, so the tool must find the partition. Off: the image is the bare volume. |
 
-The image holds 21 media files and a few non-media files:
+| Folder of your own pictures and videos | Optional. Every picture and video in it is also put on the image, under `Deleted media`, and deleted. The volume grows to fit, up to 1 GB of media. Files with the same bytes as another are left out and listed. |
+
+Use the last field to test deleted file recovery on real camera and phone files,
+such as the HEIC and JPG originals in NIST's 2023 graphic files set. The image
+is then yours, not NIST's, and the record says it was built here.
+
+Besides any of your own, the image holds 21 media files and a few non-media files:
 
 | Group | What is there | What it tests |
 | --- | --- | --- |
@@ -202,15 +208,22 @@ document.
 ### NIST test data
 
 **Reference sets › NIST test data** downloads test images from NIST's CFReDS
-project, checks them, and writes a manifest. Three data sets are known:
+project, checks them, and writes a manifest. Four data sets are known:
 
 | Data set | What it is | Hashes published by NIST |
 | --- | --- | --- |
 | `carving-reports` | The dd images behind NIST's CFTT file carving test reports (graphic and video), their layouts, the original files and NIST's scripts | MD5 and SHA-1 |
 | `carving-basic` | Thirty basic carving images, levels L0 to L5, the layout page and the original files | None |
 | `dfr` | The deleted file recovery images for FAT, exFAT, NTFS, ext and HFS+, and NIST's layout document | None |
+| `carving-graphic` | Eighteen carving images from 2023: GIF, HEIC, TIFF, JPG, BMP and PNG, each whole on a sector boundary, whole off it, and fragmented, with the layout document and the original files | None |
 
-For each data set, press **Download**. To take only some files, type a
+NIST keeps `carving-graphic` on Google Drive, not on its own host, so this
+program does not download it. Download `file-carving-graphic-files-cftt-test-data.zip`
+from the links at cfreds.nist.gov/all/NIST/FileCarvingGraphicFiles, give the
+folder it is in, and press **Take the zip**. The manifest says it was supplied
+by hand. These images have no file system, so they test carving only.
+
+For each of the others data set, press **Download**. To take only some files, type a
 pattern first, such as `dfr-0[1-5]-fat*` or `L0_*`; several patterns can be
 separated by spaces. The sets are large, so start with a pattern.
 
@@ -236,7 +249,7 @@ Each file ends in one of these states:
 | hash-not-found | The page publishes hashes, but none was found for this file. Treated as a failure. |
 | changed | A file with no published hash differs from the copy first downloaded here. |
 
-Only `carving-reports` can be **verified**. For the other two, the manifest
+Only `carving-reports` can be **verified**. For `carving-basic` and `dfr`, the manifest
 says in words that NIST publishes no hashes; cite them as "downloaded from
 NIST's site on this date, with these hashes," not as verified against NIST.
 
@@ -251,9 +264,52 @@ On a machine without internet, download the files and save NIST's page on
 another machine, copy them over, and use the command line with
 `--from-folder` (see [The command line](#the-command-line)).
 
-The data sets are test material for making reference sets from. Turning
-NIST's layout documents into a reference set's list of expected files is a
-separate step, not yet in the program.
+Every deleted file recovery image unpacks to 1 GB except the exFAT ones (66
+MB), and they do not compress on disk, so all 90 need about 75 GB. Fetch them a few at a
+time; an unpacked image can be deleted once its runs are done, and the next
+**Download** unpacks it again without downloading it.
+
+### Reference sets from NIST's images
+
+Once a set is downloaded, **Make reference sets** (in the same window, or
+`ftv nist reference SET --only PATTERN`) makes one reference set per unpacked
+image that matches the pattern. For the deleted file recovery images, download the
+layout document too: add `setup*` to the pattern.
+
+NIST's layouts hold slips, so they are checked against the image, and the
+image decides:
+
+| Data set | What is expected | How it is proved |
+| --- | --- | --- |
+| `carving-basic`, `carving-reports`, `carving-graphic` | NIST's original files | Each fragment's bytes are found in an original file |
+| `dfr` | The deleted files NIST's document lists, if all their sectors survive | Every sector carries a label NIST wrote: file name, folder, sector number |
+
+The set's details, and every report made with it, list:
+
+- **where NIST's layout and its image disagree**, such as a misspelled name or
+  a wrong sector number;
+- **what was left out, and why**: an overwritten file, or one NIST's table
+  calls deleted though its own steps never delete it.
+
+Points to know before relying on one:
+
+- **The deleted file recovery images hold only text files.** A tool that
+  recovers only pictures and video, such as FME, recovers nothing from them.
+  That is a fact about the tool and the set, not a failed recovery.
+- NIST's document prints only 40 of the deleted files on its largest images
+  (DFR-08-fat, 09, 10 and 13). Only those are judged, and the set says so.
+- A deleted file the file system has no record of left is in the
+  **unallocated** group: only carving can find it.
+- On the ext images, deleted files have no criterion to start with: ext3 and
+  ext4 clear a file's list of blocks when it is deleted.
+- Files still live on a deleted file recovery image are not expected: NIST's
+  document does not give their sizes. They appear as additional files.
+- The basic images include documents, archives and audio. Lower the criteria
+  for what a tool does not claim to recover before the run.
+- The fragments of L1 images lie one after the other, so a carver sees them
+  as whole. L2 is the first level that tests fragmentation.
+- Files on L3 images have parts NIST left out. They are **unallocated,
+  incomplete**, can only be partly recovered, and have no criterion.
 
 ### Acceptance criteria
 
@@ -489,13 +545,14 @@ use `python -m ftv`.
 | `version` | The version and the code's fingerprint. |
 | `doctor` | What is installed, where the data folder is, and the signing key. |
 | `gui [--port N] [--no-browser]` | The interface. |
-| `build-reference --out FOLDER [--name N] [--size MiB] [--no-partition]` | Builds a FAT32 reference set. |
+| `build-reference --out FOLDER [--name N] [--size MiB] [--no-partition] [--media FOLDER]` | Builds a FAT32 reference set. `--media` also puts a folder's pictures and videos on it, deleted. |
 | `add-fme --program PATH` | Adds an FME profile. `--source --workdir CLONE` for FME from source. |
 | `run --reference SET --tool NAME [--note TEXT]` | A validation run. `--output FOLDER --stated-version V` for a tool run by hand. The passphrase is asked for, or read from `FTV_PASSPHRASE`. |
 | `verify FILE` | Checks a `record.json` or `report.html`. |
 | `nist list` | The NIST data sets and what is here of each. |
 | `nist files SET` | What NIST's pages offer for a set, with any published hashes, without downloading. |
 | `nist fetch SET [--only PATTERN] [--dest FOLDER] [--from-folder FOLDER] [--no-unpack] [--recheck]` | Downloads, checks and unpacks a set, and writes its manifest. Exits with 1 if any file is a problem. |
+| `nist reference SET [--only PATTERN] [--dest FOLDER]` | Makes a reference set for each unpacked image that matches, from NIST's layout. `--dest` is where the data set is, as for `fetch`. |
 | `nist verify SET` | Hashes a set again and compares it with its manifest. |
 | `log` | Lists the log and checks its chain. |
 | `keygen --owner NAME` | Makes the signing key. |
@@ -560,7 +617,7 @@ can still be checked by anyone who has them.
 | Reference sets | Make | Build a test image | Builds a FAT32 reference set. |
 | Reference sets | Make | From a seeded drive | Records a folder of files for a test drive. |
 | Reference sets | Make | Open a set | Adds a set from another folder. |
-| Reference sets | NIST | NIST test data | Downloads and checks NIST's CFReDS test images. |
+| Reference sets | NIST | NIST test data | Downloads and checks NIST's CFReDS test images, and makes reference sets from them. |
 | Reference sets | Selected set | Attach image | Hashes and records a seeded drive's image. |
 | Reference sets | Selected set | Check the image | Checks the image against its recorded hash. |
 | Reference sets | Selected set | Show its folder | Opens the set's folder. |

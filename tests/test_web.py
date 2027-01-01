@@ -136,14 +136,21 @@ s = c.get("/api/state", headers=H).get_json()
 check("the log shows the run", s["log"][0]["seq"] == seq)
 n = c.get("/api/nist/state", headers=H).get_json()
 check("the NIST data sets are listed, none downloaded",
-      [d["id"] for d in n["datasets"]] == ["carving-reports", "carving-basic", "dfr"]
+      [d["id"] for d in n["datasets"]] == ["carving-reports", "carving-basic", "dfr", "carving-graphic"]
       and all(d["summary"] is None for d in n["datasets"]))
 check("NIST routes need the token", c.get("/api/nist/state").status_code == 403
       and c.post("/api/nist/fetch", json={"dataset": "dfr"}).status_code == 403)
 check("an unknown data set is refused before anything starts",
       c.post("/api/nist/fetch", headers=H, json={"dataset": "../x"}).status_code == 400
       and c.post("/api/nist/verify", headers=H, json={"dataset": "nope"}).status_code == 400)
-for path in ("/api/nist/state", "/api/nist/fetch", "/api/nist/verify"):
+r = c.post("/api/nist/reference", headers=H, json={"dataset": "dfr"})
+job = r.get_json()["job"]
+while job["state"] == "running":
+    time.sleep(0.05)
+    job = c.get(f"/api/jobs/{job['id']}", headers=H).get_json()["job"]
+check("reference sets from a NIST set not downloaded: refused, saying to fetch it",
+      job["state"] != "done" and "fetch the data set first" in job["error"], str(job))
+for path in ("/api/nist/state", "/api/nist/fetch", "/api/nist/verify", "/api/nist/reference"):
     check(f"the page's call {path} has a route", path in js and path in rules)
 b = c.get(f"/api/browse?path={tmp}", headers=H).get_json()
 check("browsing lists folders", "ref" in b["dirs"])

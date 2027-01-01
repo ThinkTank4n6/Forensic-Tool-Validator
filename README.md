@@ -54,7 +54,9 @@ travel with it. See [docs/METHOD.md](docs/METHOD.md).
 **Reference sets › NIST test data**, or `ftv nist fetch <set>`, downloads
 NIST's CFReDS carving and deleted-file-recovery test images, checks them
 against the hashes NIST publishes where it publishes any, unpacks them, and
-writes a signed manifest. See the manual for what "verified" does and does
+writes a signed manifest. **Make reference sets**, or `ftv nist reference
+<set>`, turns NIST's layouts into reference sets, each file proved against the
+image. See the manual for what "verified" does and does
 not mean there.
 
 ## Running it
