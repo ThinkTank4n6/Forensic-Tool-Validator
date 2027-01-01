@@ -19,7 +19,7 @@ import webbrowser
 
 from flask import Flask, abort, jsonify, request, send_file
 
-from ftv import NAME, jobs, nist, paths, profiles, record, reference, runner, signing, version
+from ftv import NAME, jobs, nist, nistref, paths, profiles, record, reference, runner, signing, version
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, "ui")
@@ -269,9 +269,9 @@ def ref_update():
     if b.get("states"):
         # A built set's states are facts of how it was made; only a seeded
         # drive's are the examiner's to say, as only they know what they did.
-        if ref.get("how_built") == "built":
-            return jsonify(error="the files on a built image are where they were put; "
-                                 "their states cannot be changed"), 400
+        if ref.get("how_built") != "seeded drive":
+            return jsonify(error="the files on a built or NIST image are where they were "
+                                 "put; their states cannot be changed"), 400
         for e in ref["expected"]:
             s = b["states"].get(e["sha256"])
             if s in reference.STATES:
@@ -313,6 +313,22 @@ def nist_fetch():
         dataset, only=only, recheck=bool(b.get("recheck")),
         passphrase=b.get("passphrase") or "", job=j))
     return jsonify(job=job.view())
+
+
+@app.post("/api/nist/reference")
+def nist_reference():
+    b = body()
+    dataset = b.get("dataset", "")
+    if dataset not in nist.CATALOG:
+        return jsonify(error="no such data set"), 400
+    only = str(b.get("only") or "").replace(",", " ").split()
+
+    def work(job):
+        got = nistref.build(dataset, only=only, creator=paths.settings()["examiner"], job=job)
+        for r in got["made"]:
+            reference.remember(r["path"])
+        return got
+    return jsonify(job=jobs.start("nist", f"Making reference sets from {dataset}", work).view())
 
 
 @app.post("/api/nist/verify")

@@ -257,7 +257,7 @@ def _local_name(url_path: str, role: str) -> tuple[str, str] | None:
     if not parts or not all(_SEGMENT.match(p) and ".." not in p for p in parts[-2:]):
         return None
     base = parts[-1]
-    if base.lower().endswith(".pdf"):
+    if base.lower().endswith(".pdf") and role != "original":   # D1.pdf is a test file
         return f"layout/{base}", "layout"
     if role == "original" and len(parts) >= 2:
         return f"originals/{parts[-2]}/{base}", role
@@ -618,8 +618,18 @@ def _fetch(dataset, folder, only, do_unpack, recheck, local, passphrase, job, ne
             continue
         base = os.path.basename(rel)
         exists = os.path.isfile(target)
+        # Only NIST's own packaging is unpacked. The original test files
+        # include archives (arc4.tar, arc7.zip); those are the test
+        # content and stay exactly as they are.
+        packed = (do_unpack and entry["role"] in ("image", "archive")
+                  and base.lower().endswith((".bz2", ".tbz2", ".zip")))
         settled = (exists and prev and prev.get("status") in ("verified", "unpublished")
-                   and os.path.getsize(target) == prev.get("size"))
+                   and os.path.getsize(target) == prev.get("size")
+                   # Fetched without unpacking, or unpacked and since deleted
+                   # for room: asked for again, it is unpacked again.
+                   and (not packed or prev.get("unpacked") and all(
+                       os.path.isfile(os.path.join(folder, *m["path"].split("/")))
+                       for m in prev["unpacked"])))
         if settled and not recheck:
             man["files"].append(prev)
             continue
@@ -652,12 +662,7 @@ def _fetch(dataset, folder, only, do_unpack, recheck, local, passphrase, job, ne
             os.makedirs(os.path.dirname(away), exist_ok=True)
             os.replace(target, away)
             entry["moved_to"] = f"rejected/{base}"
-        elif do_unpack and entry["status"] in ("verified", "unpublished") \
-                and entry["role"] in ("image", "archive") \
-                and base.lower().endswith((".bz2", ".tbz2", ".zip")):
-            # Only NIST's own packaging is unpacked. The original test files
-            # include archives (arc4.tar, arc7.zip); those are the test
-            # content and stay exactly as they are.
+        elif packed and entry["status"] in ("verified", "unpublished"):
             try:
                 entry["unpacked"], entry["unpack_skipped"] = unpack(target, folder, rel, job)
             except InterruptedError:

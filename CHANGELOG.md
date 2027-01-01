@@ -3,6 +3,43 @@
 Releases are numbered Year.Month.Build. The build counter orders releases and
 never resets.
 
+## v2027.1.5
+
+- **Reference sets from NIST's images** (`ftv/nistref.py`; Reference sets ›
+  NIST test data › Make reference sets; `ftv nist reference SET`). NIST's
+  deleted file recovery document, its basic carving layout page and its
+  carving-report layouts become reference sets, one per image. Each expected
+  file is proved against the image: carving fragments by finding their bytes
+  in NIST's original files, deleted files by the label NIST wrote in every
+  sector. Where a layout and its image disagree, the image is followed and the
+  disagreement is listed in the set and in every report.
+- Two more file states: **unallocated and fragmented**, and **unallocated,
+  part of the file missing**. Neither has a criterion by default.
+- **Run against NIST's live site for the first time, January 1, 2027.** All
+  three pages are read correctly. Found there, and fixed:
+  - `D1.pdf` and `D2.pdf`, test files, were filed as layout documents.
+  - A file fetched with `--no-unpack`, or whose unpacked copy was deleted for
+    room, was never unpacked by a later fetch.
+- **Checked on NIST's images.** All 30 basic carving images and the 8 CFTT
+  graphic images make a set. Of the 90 deleted-file images 72 do; the other 18
+  have no deleted file whose bytes can be proved, and are refused with the
+  reason. The Sleuth Kit finds none of the files listed as deleted still live,
+  and returns the same bytes for 361 of the 729 by record. The rest it did not
+  return whole, so NIST's labels are the only proof of them. For 56 of the 72 the
+  counts equal NIST's own totals; 13 differ because NIST's document prints 40
+  names of more, 2 have no total, and DFR-06-ext counts a grown file differently.
+- **Slips in NIST's own material**, each followed by the image: twelve rows of
+  the basic carving layout (a fragment of D1.pdf labeled D2.pdf, six wrong
+  sector or size figures, misspelled names); DFR-07-two, whose table lists as
+  deleted files its steps never delete; DFR-04, whose document says no
+  directory entry is left where all of them are. NIST's
+  `CarvingCreationAndAnalysis.zip` does not have the hash NIST publishes, and
+  is rejected.
+- `tests/test_nist.py` failed about once in 128 runs: it changed a byte of a
+  random image to a value the byte could already have.
+- **Not checked:** the CFTT video carving images (12 GB compressed).
+- New requirement: `pypdf`, to read NIST's document.
+
 ## v2026.12.4
 
 - Fixed the test suite on GitHub's Python 3.12 job: `tests/test_floor.py`

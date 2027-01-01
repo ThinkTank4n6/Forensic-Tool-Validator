@@ -1,6 +1,6 @@
 """NIST data sets: only a published hash that matches is called verified.
 
-NIST's host cannot be reached from where this is tested, so a stand-in
+NIST's host is not relied on here, so a stand-in
 server serves pages shaped as NIST's are described: the carving-report
 page has an MD5 table and a SHA-1 table, in different row orders, hashes
 in bold, file names as plain text and the links elsewhere on the page.
@@ -59,7 +59,9 @@ def make_tbz2(members, link=None):
     return buf.getvalue()
 
 
-IMG = os.urandom(300_000)
+# Ends fixed: checks below change the first or last byte, and a random one
+# was already the new value about once in 128 runs.
+IMG = b"\0" + os.urandom(299_998) + b"\0"
 SRC = make_zip([("src/a.jpg", b"\xff\xd8\xff" + os.urandom(2000)), ("../escape.txt", b"out"),
                 ("/abs.txt", b"abs")])
 IMGS = make_tbz2([("images/one.dd", IMG), ("images/layout.txt", b"file 0 9\n")],
@@ -380,6 +382,19 @@ check("files and the page are taken from a folder, with no connection made",
       by["dfr-01-fat.dd.bz2"]["status"] == "unpublished" and "taken_from" in by["dfr-01-fat.dd.bz2"]["http"])
 check("what the folder lacks is said, and the run is not called complete",
       sorted(r["missing_local"]) == ["dfr-02-fat.dd.bz2", "layout/setup-july-10-2012.pdf"] and not r["ok"])
+
+print("Unpacking again, and test files that are PDFs")
+r = nist.fetch("dfr", dest=f"{tmp}/later", net=NET, catalog=CAT, only=["dfr-01*"], do_unpack=False)
+check("a file can be fetched and left packed", not os.path.exists(f"{tmp}/later/unpacked"))
+for what in ("a file fetched without unpacking", "an unpacked image deleted for room"):
+    HITS.clear()
+    nist.fetch("dfr", dest=f"{tmp}/later", net=NET, catalog=CAT, only=["dfr-01*"])
+    check(f"{what} is unpacked when asked for again, and not downloaded again",
+          os.path.isfile(f"{tmp}/later/unpacked/dfr-01-fat.dd") and not any(".bz2" in h[0] for h in HITS))
+    os.remove(f"{tmp}/later/unpacked/dfr-01-fat.dd")
+check("a PDF among the original files is an original, not a layout",
+      nist._local_name("/FileCarving/TestFiles/Document/D1.pdf", "original") == ("originals/Document/D1.pdf", "original")
+      and nist._local_name("/dfr-images/setup.pdf", "image") == ("layout/setup.pdf", "layout"))
 
 print("Refusals")
 for what, call in [

@@ -10,7 +10,7 @@ import os
 import sys
 import time
 
-from ftv import NAME, jobs, nist, paths, profiles, record, reference, runner, signing, version
+from ftv import NAME, jobs, nist, nistref, paths, profiles, record, reference, runner, signing, version
 
 
 def _print_job(job) -> int:
@@ -40,7 +40,8 @@ def cmd_doctor(_args) -> int:
     print(f"Data folder: {paths.data_dir()}")
     ok = True
     for module, what in (("flask", "the interface"), ("PIL", "building test media"),
-                         ("cryptography", "signing records")):
+                         ("cryptography", "signing records"),
+                         ("pypdf", "reading NIST's layout document")):
         try:
             __import__(module)
             print(f"  yes  {module:<13} {what}")
@@ -186,6 +187,21 @@ def cmd_nist(args) -> int:
             print(f"{v['checked']} file(s) hashed again; signature: {v['signature']['reason']}")
             print("Nothing has changed." if v["ok"] else f"{len(v['problems'])} problem(s).")
             return 0 if v["ok"] else 1
+        if args.action == "reference":
+            job = jobs.start("nist", "reference", lambda j: nistref.build(
+                args.dataset, only=args.only, data=args.dest or "",
+                creator=paths.settings().get("examiner", ""), job=j))
+            if _print_job(job):
+                return 1
+            for r in job.result["made"]:
+                reference.remember(r["path"])
+                print(f"{r['image']}: {r['expected']} expected {r['by_state']}, "
+                      f"{r['left_out']} left out, {len(r['notes'])} layout note(s)\n  {r['folder']}")
+                for line in r["notes"]:
+                    print(f"    {line}")
+            for s in job.result["skipped"]:
+                print(f"  not made  {s['image']}: {s['why']}")
+            return 0 if job.result["made"] else 1
         passphrase = os.environ.get("FTV_PASSPHRASE", "")
         info = signing.key_info()
         if info and info.get("protected") and not passphrase:
@@ -250,8 +266,8 @@ def main(argv=None) -> int:
     f.add_argument("--workdir", default="")
     f.add_argument("--source", action="store_true", help="run FME from a source clone")
     f.set_defaults(fn=cmd_add_fme)
-    n = sub.add_parser("nist", help="NIST CFReDS test data: list, files, fetch, verify")
-    n.add_argument("action", choices=["list", "files", "fetch", "verify"])
+    n = sub.add_parser("nist", help="NIST CFReDS test data: list, files, fetch, verify, reference")
+    n.add_argument("action", choices=["list", "files", "fetch", "verify", "reference"])
     n.add_argument("dataset", nargs="?", help=", ".join(nist.CATALOG))
     n.add_argument("--only", action="append", help="a file name pattern, e.g. dfr-0[1-5]-fat*; repeatable")
     n.add_argument("--dest", help="folder for the data set (default: the data folder)")

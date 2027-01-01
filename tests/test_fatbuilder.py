@@ -154,7 +154,8 @@ check("the record's image hash is the image's",
 check("a copy of every expected file is kept",
       all(reference.content_path(ref, e["sha256"]) for e in ref["expected"]))
 states = {e["state"] for e in ref["expected"]}
-check("all four states are present", states == set(reference.STATES), str(states))
+check("all four states a built set has are present",
+      states == {"allocated", "deleted", "deleted-fragmented", "unallocated"}, str(states))
 
 flat = reference.build_fat32(f"{tmp}/flat", partitioned=False)
 with open(reference.source_path(flat), "rb") as fh:

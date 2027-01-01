@@ -66,6 +66,12 @@ program, so the record says the after-hash was not taken.
 - **Whose key.** A valid signature shows the record is unchanged since the key
   with the printed fingerprint signed it. That the key is the examiner's is
   shown outside the record, by the examiner publishing the fingerprint.
+- **A NIST deleted-file set's hashes come from NIST's image.** NIST publishes no
+  originals or hashes for those files. Each one is put together from the
+  sectors NIST labeled as its own, cut to the size NIST's document gives. That
+  shows a tool returned those sectors in the right order; it cannot show the
+  sectors themselves are as NIST first wrote them. The carving sets do not
+  have this limit: NIST publishes the original files.
 - **The built image is made by this program.** Its correctness is checked by
   `tests/test_fatbuilder.py`, which reads every image with a FAT32 reader
   written for the test from the specification, sharing no code with the

@@ -16,6 +16,7 @@ ftv/media_samples.py  test media that decodes; hand-written AVI and QuickTime
 ftv/fatbuilder.py     the FAT32 image and its ground truth
 ftv/reference.py      reference sets: built, seeded, image attached, registry
 ftv/nist.py           NIST CFReDS data sets: fetch, check against published hashes, manifest
+ftv/nistref.py        NIST's layouts to reference sets, proved against the image
 ftv/profiles.py       how a tool is run (command / manual)
 ftv/compare.py        expected against found: recovered/truncated/extra/altered/missed
 ftv/runner.py         one run: hash, run, hash again, compare, seal
@@ -53,6 +54,9 @@ The arrow points one way: web → runner → compare/record/signing → referenc
   into this program. A file with no published hash is `unpublished`, never
   verified. Hosts and schemes are fixed in `Net`; tests pass their own `Net`
   and catalog rather than an environment switch.
+- **A NIST layout is never taken at its word.** It says what to look for; the
+  image's bytes decide, and every disagreement goes in the set and the report.
+  Checked on January 1, 2027 against NIST's own totals and The Sleuth Kit.
 - **Python 3.11 is the floor.** No same-kind quote or backslash inside an
   f-string's braces. `tests/test_floor.py` compiles everything with 3.11.
 - **American English** in everything the examiner reads.
@@ -78,13 +82,17 @@ built image: change the builder, and that test is the proof it is still right.
 
 ## Open
 
-- `nist.py` has never read NIST's live pages (the build environment cannot
-  reach them). `published_hashes` and the link patterns were written from
-  descriptions of the pages. Run `ftv nist files <set>` for all three sets on
-  a connected machine and compare with the pages before relying on it.
-- Adapters from NIST's layouts (FileCarving/ImageLayouts.htm; the DFR layout
-  PDF) to a reference set's expected files are not written.
-
+- NIST's `CarvingCreationAndAnalysis.zip` does not have the MD5 or SHA-1 its
+  page publishes (seen January 1, 2027). It holds only scripts; nothing here needs it.
+- `nistref.py` has not been run on the CFTT video images (12 GB compressed).
+- NIST's pages change on every fetch: its host adds a script. A saved page's
+  hash shows the copy is unchanged, not that NIST's page is.
+- NIST's DFR document prints 40 of the deleted files on its largest images.
+- On dfr-08-ntfs NIST says Azha, Diphda and Mimosa keep their metadata; The
+  Sleuth Kit finds no record for them. The set follows NIST: a miss there may
+  be NIST's slip, not the tool's.
+- Every file on NIST's DFR images is text. A tool that keeps only media
+  recovers none of them, and that says nothing about its deleted-file recovery.
 - The Windows build (`packaging/ftv.spec`) is exercised only by the release
   workflow; run its smoke steps after any packaging change.
 - Built sets are FAT32 only. exFAT or NTFS builders would need the same

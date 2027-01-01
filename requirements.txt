@@ -3,3 +3,5 @@ flask>=3.0
 waitress>=3.0
 pillow>=10.0
 cryptography>=42.0
+# Reads NIST's deleted file recovery layout document.
+pypdf>=5.0

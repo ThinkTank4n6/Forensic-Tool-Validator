@@ -97,7 +97,9 @@ with sync_playwright() as p:
           and page.locator("#nist-list [data-fetch]").count() == 3)
     check("only one is marked as having hashes published by NIST",
           page.locator("#nist-list .pill.ok").count() == 1 and page.locator("#nist-list .pill.warn").count() == 2)
-    check("Check is off for a set not downloaded", page.locator("#nist-list [data-check][disabled]").count() == 3)
+    check("Check and Make reference sets are off for a set not downloaded",
+          page.locator("#nist-list [data-check][disabled]").count() == 3
+          and page.locator("#nist-list [data-refs][disabled]").count() == 3)
     page.keyboard.press("Escape")
 
     page.click('[data-ribbon="validate"]')

@@ -26,12 +26,15 @@ from ftv import fatbuilder, media_samples, paths
 from ftv.hashing import hash_file, walk_files
 
 FORMAT = "ftv-reference/1"
-STATES = ("allocated", "deleted", "deleted-fragmented", "unallocated")
+STATES = ("allocated", "deleted", "deleted-fragmented", "unallocated",
+          "unallocated-fragmented", "unallocated-incomplete")
 STATE_WORDS = {
     "allocated": "Allocated (a file the file system lists)",
     "deleted": "Deleted (entry marked deleted, data contiguous)",
     "deleted-fragmented": "Deleted and fragmented (chain gone)",
     "unallocated": "Unallocated (no entry; carving only)",
+    "unallocated-fragmented": "Unallocated and fragmented (carving only)",
+    "unallocated-incomplete": "Unallocated, part of the file missing (cannot come back whole)",
 }
 
 
@@ -280,10 +283,10 @@ def listing() -> list[dict]:
     return out
 
 
-def default_folder(name: str) -> str:
+def default_folder(name: str, unique: bool = True) -> str:
     slug = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")[:48]
     base = os.path.join(paths.sub("references"), slug or "reference")
     folder, n = base, 2
-    while os.path.exists(folder):
+    while unique and os.path.exists(folder):
         folder, n = f"{base}-{n}", n + 1
     return folder
