@@ -38,7 +38,7 @@ def run(ref, prof, **kw):
     return job
 
 
-ref = reference.build_fat32(f"{tmp}/ref")
+ref = reference.build_image(f"{tmp}/ref")
 good = tool("Stand-in")
 job = run(ref, good, examiner="Det. Test", note="first")
 check("the run finishes", job.state == "done", job.error)
@@ -91,7 +91,7 @@ r3 = run(ref, tool("Exits 3", "--exit 3")).result
 check("a non-zero exit is reported in the outcome", "code 3" in r3["reason"], r3["reason"])
 
 # A tool that writes to its evidence.
-ref2 = reference.build_fat32(f"{tmp}/ref2")
+ref2 = reference.build_image(f"{tmp}/ref2")
 r4 = run(ref2, tool("Writes to the image", "--modify-image")).result
 rec4 = record.read_any(r4["record"])
 check("a tool that changed the image fails", r4["outcome"] == "criteria not met"

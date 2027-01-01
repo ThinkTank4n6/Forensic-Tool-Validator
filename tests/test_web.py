@@ -78,6 +78,13 @@ r = c.post("/api/references/update", headers=H,
                                                   "unallocated": 20, "deleted-fragmented": ""}})
 check("criteria are saved", r.status_code == 200)
 
+j = wait(c.post("/api/references/build", headers=H,
+                json={"name": "", "folder": f"{tmp}/ntfs", "filesystem": "NTFS"}).get_json()["job"])
+check("an NTFS set is built, and named after its file system",
+      j["state"] == "done" and j["result"]["name"] == "NTFS reference (built)", j["error"])
+check("a file system with no builder is refused", c.post(
+    "/api/references/build", headers=H, json={"filesystem": "ext4"}).status_code == 400)
+
 seed = f"{tmp}/seed"
 os.makedirs(f"{seed}/a")
 from ftv import media_samples

@@ -128,7 +128,7 @@ function ribbonDefinition() {
     ],
     "reference sets": [
       {name: "Make", items: [
-        {label: "Build a test image", glyph: "✛", tip: "Writes a FAT32 image this program accounts for byte by byte: allocated, fragmented, deleted and carve-only files.", go: () => openModal("build-modal")},
+        {label: "Build a test image", glyph: "✛", tip: "Writes a FAT32 or NTFS image this program accounts for byte by byte: allocated, fragmented, deleted and carve-only files.", go: () => openModal("build-modal")},
         {label: "From a seeded drive", glyph: "⛁", tip: "Records a folder of files before you copy them onto a test drive of any file system, then takes the drive's image.", go: () => openModal("seed-modal")},
         {label: "Open a set", glyph: "⇤", tip: "Adds a reference set from another folder or another lab to this list.", go: () => openBrowse("__openref", false, "Choose a reference.json")},
       ]},
@@ -366,7 +366,7 @@ $("build-go").onclick = async () => {
   $("build-err").textContent = "";
   try {
     const {job} = await api("/api/references/build", {
-      name: $("build-name").value, folder: $("build-folder").value,
+      name: $("build-name").value, folder: $("build-folder").value, filesystem: $("build-fs").value,
       size_mb: Number($("build-size").value), partitioned: $("build-part").checked,
       media_dir: $("build-media").value});
     closeModal("build-modal");

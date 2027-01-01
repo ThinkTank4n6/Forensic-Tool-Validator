@@ -22,17 +22,18 @@ import json
 import os
 import shutil
 
-from ftv import fatbuilder, media_samples, paths
+from ftv import fatbuilder, media_samples, ntfsbuilder, paths
 from ftv.hashing import hash_file, walk_files
 
 FORMAT = "ftv-reference/1"
+BUILDERS = {"FAT32": fatbuilder.Fat32Image, "NTFS": ntfsbuilder.NtfsImage}
 MEDIA_LIMIT = 1_000_000_000        # bytes of a lab's own media on a built image
 STATES = ("allocated", "deleted", "deleted-fragmented", "unallocated",
           "unallocated-fragmented", "unallocated-incomplete")
 STATE_WORDS = {
     "allocated": "Allocated (a file the file system lists)",
     "deleted": "Deleted (entry marked deleted, data contiguous)",
-    "deleted-fragmented": "Deleted and fragmented (chain gone)",
+    "deleted-fragmented": "Deleted and fragmented",
     "unallocated": "Unallocated (no entry; carving only)",
     "unallocated-fragmented": "Unallocated and fragmented (carving only)",
     "unallocated-incomplete": "Unallocated, part of the file missing (cannot come back whole)",
@@ -147,13 +148,16 @@ def _media_in(folder: str) -> tuple[list[tuple[str, str, str, dict]], list[str]]
     return found, notes
 
 
-def build_fat32(folder: str, name: str = "FAT32 reference (built)",
+def build_image(folder: str, name: str = "",
                 size_mb: int = 64, partitioned: bool = True,
-                creator: str = "", media_dir: str = "") -> dict:
+                creator: str = "", media_dir: str = "",
+                filesystem: str = "FAT32") -> dict:
     """A reference set whose image is built here, every byte accounted for.
 
     Every picture and video in `media_dir` is also put on it and deleted,
     and the volume is made larger by their size."""
+    if filesystem not in BUILDERS:
+        raise ReferenceError(f"no {filesystem} builder; have: {', '.join(BUILDERS)}")
     media, duplicates = [], []
     if media_dir:
         found, duplicates = _media_in(media_dir)
@@ -166,10 +170,11 @@ def build_fat32(folder: str, name: str = "FAT32 reference (built)",
             raise ReferenceError(f"{media_dir} holds {total / 1e9:.1f} GB of media; "
                                  f"the most a built image takes is 1 GB")
         size_mb += total * 103 // 100 // 1024 ** 2 + 1     # 3% for the FATs and cluster ends
-    ref = _new(folder, name, "built", creator)
+    ref = _new(folder, name or f"{filesystem} reference (built)", "built", creator)
     image = os.path.join(ref["_folder"], "image.dd")
     expected, contents = fatbuilder.build(image, size_mb=size_mb,
-                                          partitioned=partitioned, media=media)
+                                          partitioned=partitioned, media=media,
+                                          volume=BUILDERS[filesystem])
     store = os.path.join(ref["_folder"], "content")
     os.makedirs(store, exist_ok=True)
     for digest, data in contents:
@@ -177,7 +182,7 @@ def build_fat32(folder: str, name: str = "FAT32 reference (built)",
             fh.write(data)
     h = hash_file(image)
     ref.update(
-        filesystem="FAT32" + (" in an MBR partition" if partitioned else " (no partition table)"),
+        filesystem=filesystem + (" in an MBR partition" if partitioned else " (no partition table)"),
         description=(
             "Built by Forensic Tool Validator. Allocated files in nested "
             "folders with long names; one allocated picture and one video in "
@@ -189,6 +194,9 @@ def build_fat32(folder: str, name: str = "FAT32 reference (built)",
         source={"path": "image.dd", "kind": "raw", **h, "hashed": now()},
         expected=expected,
     )
+    if filesystem == "NTFS":
+        # The record of a deleted file keeps the place of every piece.
+        ref["acceptance"]["deleted-fragmented"] = 100
     if media:
         ref["seed_folder"] = os.path.abspath(media_dir)
     if duplicates:

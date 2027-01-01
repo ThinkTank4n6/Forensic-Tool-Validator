@@ -19,7 +19,7 @@ from ftv import media_samples, reference
 tmp = workdir("ftv-fat")
 print("test_fatbuilder: the image matches its record")
 
-ref = reference.build_fat32(f"{tmp}/ref")
+ref = reference.build_image(f"{tmp}/ref")
 with open(reference.source_path(ref), "rb") as fh:
     disk = fh.read()
 
@@ -167,7 +167,7 @@ for i in range(60):           # more entries than the 128 a folder starts with r
 shutil.copy(f"{mine}/trip/a picture with a long name 00.jpg", f"{mine}/copy.jpg")
 with open(f"{mine}/phone.heic", "wb") as fh:
     fh.write(b"\0\0\0\x18ftypheic" + os.urandom(3_000_000))
-own = reference.build_fat32(f"{tmp}/own", media_dir=mine)
+own = reference.build_image(f"{tmp}/own", media_dir=mine)
 with open(reference.source_path(own), "rb") as fh:
     disk = fh.read()
 vol = disk[2048 * 512:]
@@ -183,17 +183,17 @@ check("each is a deleted entry, its chain released, its bytes whole",
       all((f := files.get(e["path"])) and f["deleted"] and fat[f["cluster"]] == 0 and hashlib.sha256(
           vol[data0 + (f["cluster"] - 2) * csize:][:f["size"]]).hexdigest() == e["sha256"] for e in mine_e))
 try:
-    reference.build_fat32(f"{tmp}/none", media_dir=f"{tmp}/ref/content/none")
+    reference.build_image(f"{tmp}/none", media_dir=f"{tmp}/ref/content/none")
     check("a folder that is not there is refused before anything is written", False)
 except reference.ReferenceError:
     check("a folder that is not there is refused before anything is written", not os.path.exists(f"{tmp}/none"))
 
-flat = reference.build_fat32(f"{tmp}/flat", partitioned=False)
+flat = reference.build_image(f"{tmp}/flat", partitioned=False)
 with open(reference.source_path(flat), "rb") as fh:
     head = fh.read(512)
 check("unpartitioned: the image starts with the boot sector", head[82:90] == b"FAT32   ")
 try:
-    reference.build_fat32(f"{tmp}/tiny", size_mb=16)
+    reference.build_image(f"{tmp}/tiny", size_mb=16)
     check("a volume too small for FAT32 is refused", False)
 except ValueError:
     check("a volume too small for FAT32 is refused", True)

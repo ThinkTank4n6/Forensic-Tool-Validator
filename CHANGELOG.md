@@ -3,6 +3,17 @@
 Releases are numbered Year.Month.Build. The build counter orders releases and
 never resets.
 
+## v2027.1.7
+
+- **Build a test image** makes an NTFS image too (`ftv/ntfsbuilder.py`;
+  `build-reference --filesystem NTFS`), with the same files as the FAT32 one
+  and, if you give a folder, your own pictures deleted on it. The deleted file
+  in two pieces is required on NTFS, as its record still lists every piece.
+- Checked by The Sleuth Kit, which lists every file by its full path and returns
+  each byte for byte, and by NTFS-3G's tools, which account for every cluster.
+  Both now run in CI. **Not checked:** mounting one in Windows.
+- The manual's table for this window was broken in two by a blank line.
+
 ## v2027.1.6
 
 - **NIST's 2023 graphic files** (`carving-graphic`): eighteen images of GIF,

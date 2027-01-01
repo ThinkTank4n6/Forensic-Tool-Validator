@@ -40,7 +40,7 @@
     </div>
     <div class="panel" id="ref-detail">
       <p class="empty">Choose a reference set, or make one: <b>Build a test
-        image</b> writes a FAT32 image this program accounts for byte by
+        image</b> writes a FAT32 or NTFS image this program accounts for byte by
         byte; <b>From a seeded drive</b> records the files you copy onto a
         test drive of any file system.</p>
     </div>
@@ -141,14 +141,16 @@
     <div class="modal-head"><span id="build-title">Build a test image</span>
       <button class="secondary" data-close="build-modal">✕</button></div>
     <div class="body">
-      <p class="helpline">Writes a FAT32 image and records every file on it:
+      <p class="helpline">Writes an image and records every file on it:
         allocated files in nested folders with long names, a picture and a
         video in two fragments, deleted files, a deleted file in two
         fragments, and files in free space with no directory entry. Pictures
         are JPEG, PNG, GIF, BMP and WebP; videos are AVI (Motion JPEG) and
         QuickTime (Photo-JPEG), all of which decode.</p>
-      <div class="field"><label for="build-name">Name</label>
-        <input type="text" id="build-name" value="FAT32 reference (built)"></div>
+      <div class="field"><label for="build-fs">File system</label>
+        <select id="build-fs"><option>FAT32</option><option>NTFS</option></select></div>
+      <div class="field"><label for="build-name">Name <span class="hint">empty for "FAT32 reference (built)" or "NTFS reference (built)"</span></label>
+        <input type="text" id="build-name"></div>
       <div class="field"><label for="build-folder">Folder for the set <span class="hint">empty for this machine's data folder</span></label>
         <div class="path-row"><input type="text" id="build-folder">
           <button class="secondary" data-browse="build-folder" data-dirs="1">Browse…</button></div></div>

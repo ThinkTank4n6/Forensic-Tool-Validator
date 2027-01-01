@@ -32,8 +32,9 @@ recovered for a run to meet the criteria. They are set before the run and
 copied into the record, so a record shows what the bar was on the day. The
 defaults for a built set are 100% of allocated, 100% of deleted (contiguous)
 and 100% of unallocated files. The deleted-and-fragmented group is reported
-and not required: once FAT releases a chain, no tool can know where the
-second piece was.
+and not required on FAT32: once FAT releases a chain, no tool can know where the
+second piece was. On NTFS it is required: the deleted record still lists every
+piece.
 
 These are a starting point. Setting them is the lab's decision, recorded in
 its own procedures.
@@ -50,8 +51,8 @@ program, so the record says the after-hash was not taken.
 
 ## What it does not show
 
-- **Only what is on the set.** A built set tests FAT32, these file formats,
-  this layout. It says nothing about NTFS, APFS, HEIC, a phone extraction or
+- **Only what is on the set.** A built set tests FAT32 or NTFS, its file formats,
+  this layout. It says nothing about exFAT, APFS, a phone extraction or
   an encrypted volume. Use seeded-drive sets for those.
 - **Bytes, not metadata.** A match shows the bytes came back. It does not
   check the path, name, time stamps, deleted flag or source the tool reported.
@@ -75,8 +76,9 @@ program, so the record says the after-hash was not taken.
 - **The built image is made by this program.** Its correctness is checked by
   `tests/test_fatbuilder.py`, which reads every image with a FAT32 reader
   written for the test from the specification, sharing no code with the
-  builder, and by the real FME reading it in CI. It has not been checked
-  against Windows' own FAT32 driver; a seeded drive formatted by Windows is
+  builder, by `tests/test_ntfsbuilder.py`, which reads the NTFS images with The
+  Sleuth Kit and NTFS-3G's tools, and by the real FME reading both in CI. It
+  has not been checked against Windows' own FAT32 and NTFS drivers; a seeded drive formatted by Windows is
   the check for that.
 
 ## The log

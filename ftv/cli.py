@@ -60,11 +60,12 @@ def cmd_gui(args) -> int:
 
 
 def cmd_build(args) -> int:
-    folder = args.out or reference.default_folder(args.name)
-    ref = reference.build_fat32(folder, name=args.name, size_mb=args.size,
+    name = args.name or f"{args.filesystem} reference (built)"
+    folder = args.out or reference.default_folder(name)
+    ref = reference.build_image(folder, name=name, size_mb=args.size,
                                 partitioned=not args.no_partition,
                                 creator=paths.settings().get("examiner", ""),
-                                media_dir=args.media)
+                                media_dir=args.media, filesystem=args.filesystem)
     reference.remember(ref["_path"])
     s = reference.summary(ref)
     print(f"Reference set written to {s['folder']}")
@@ -237,10 +238,11 @@ def main(argv=None) -> int:
     g.add_argument("--port", type=int, default=8790)
     g.add_argument("--no-browser", action="store_true")
     g.set_defaults(fn=cmd_gui)
-    b = sub.add_parser("build-reference", help="build a FAT32 reference set")
-    b.add_argument("--name", default="FAT32 reference (built)")
+    b = sub.add_parser("build-reference", help="build a FAT32 or NTFS reference set")
+    b.add_argument("--filesystem", choices=list(reference.BUILDERS), default="FAT32")
+    b.add_argument("--name", default="")
     b.add_argument("--out", default="")
-    b.add_argument("--size", type=int, default=64, help="MiB, at least 40")
+    b.add_argument("--size", type=int, default=64, help="MiB, at least 40 for FAT32, 16 for NTFS")
     b.add_argument("--no-partition", action="store_true")
     b.add_argument("--media", default="", help="a folder of pictures and videos to put on it and delete")
     b.set_defaults(fn=cmd_build)

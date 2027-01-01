@@ -86,6 +86,16 @@ def _fat_time(t: _dt.datetime) -> int:
     return (t.hour << 11) | (t.minute << 5) | (t.second // 2)
 
 
+def mbr(kind: int, sectors: int) -> bytes:
+    """A partition table with one partition of this type."""
+    b = bytearray(SECTOR)
+    struct.pack_into("<I", b, 440, 0x46545621)      # disk signature
+    b[446:462] = struct.pack("<B3sB3sII", 0x00, b"\xFE\xFF\xFF", kind,
+                             b"\xFE\xFF\xFF", PARTITION_START, sectors)
+    b[510:512] = b"\x55\xAA"
+    return bytes(b)
+
+
 def _lfn_checksum(short11: bytes) -> int:
     s = 0
     for b in short11:
@@ -310,15 +320,6 @@ class Fat32Image:
         struct.pack_into("<I", b, 508, 0xAA550000)
         return bytes(b)
 
-    def _mbr(self) -> bytes:
-        b = bytearray(SECTOR)
-        struct.pack_into("<I", b, 440, 0x46545621)      # disk signature
-        entry = struct.pack("<B3sB3sII", 0x00, b"\xFE\xFF\xFF", 0x0C,
-                            b"\xFE\xFF\xFF", PARTITION_START, self.total)
-        b[446:462] = entry
-        b[510:512] = b"\x55\xAA"
-        return bytes(b)
-
     def image(self) -> bytes:
         self._flush_dirs(self.root)
         boot, info = self._boot(), self._fsinfo()
@@ -331,7 +332,7 @@ class Fat32Image:
             self.vol[at:at + len(table)] = table
         if not self.partitioned:
             return bytes(self.vol)
-        return self._mbr() + b"\0" * (self.base - SECTOR) + bytes(self.vol)
+        return mbr(0x0C, self.total) + b"\0" * (self.base - SECTOR) + bytes(self.vol)
 
 
 def _dir_clusters(files: list[str]) -> dict[str, int]:
@@ -350,16 +351,16 @@ def _dir_clusters(files: list[str]) -> dict[str, int]:
 
 
 def build(out_path: str, size_mb: int = 64, layout=None, partitioned: bool = True,
-          first_number: int = 1, media=()) -> tuple[list[dict], list[dict]]:
+          first_number: int = 1, media=(), volume=Fat32Image) -> tuple[list[dict], list[dict]]:
     """Write the image to `out_path`. Returns (expected, contents), where
     contents are (sha256, bytes) for every expected file, so the reference
     can keep a copy to judge partial recoveries against. `media` is
     (path on the image, format, file to read): each is put on it whole and
-    deleted."""
+    deleted. `volume` is the file system's builder."""
     layout = list(layout or STANDARD_LAYOUT) + [
         (path, fmt, "deleted", source, "") for path, fmt, source in media]
     sources = {path for path, *_ in media}
-    fs = Fat32Image(size_mb, partitioned=partitioned)
+    fs = volume(size_mb, partitioned=partitioned)
     fs.dir_clusters = _dir_clusters([path for path, *_ in media])
     for folder in sorted({p.rpartition("/")[0] for p, *_ in layout if p}):
         fs.folder(folder or "/")
@@ -422,7 +423,7 @@ def build(out_path: str, size_mb: int = 64, layout=None, partitioned: bool = Tru
     return expected, contents
 
 
-def _entry(path, fmt, state, notes, digest, fs: Fat32Image, flat, pieces) -> dict:
+def _entry(path, fmt, state, notes, digest, fs, flat, pieces) -> dict:
     return {
         "path": path,
         "name": path.rpartition("/")[2] if path.startswith("/") else "",
