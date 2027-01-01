@@ -151,11 +151,11 @@ its details, criteria and files.
 
 | Field | What to enter |
 | --- | --- |
-| Name | How it will appear in lists and reports. |
+| File system | FAT32, as memory cards and USB sticks use, or NTFS, as Windows drives use. |
+| Name | How it will appear in lists and reports. Leave empty to have it named after the file system. |
 | Folder for the set | Leave empty to keep it in this machine's data folder, or choose an empty folder. |
-| Volume size | 64 MiB is enough; 40 MiB is the smallest that is FAT32 by the specification. |
+| Volume size | 64 MiB is enough; 40 MiB is the smallest that is FAT32 by the specification, and 16 MiB the smallest for NTFS. |
 | In an MBR partition | On: the volume starts at sector 2048, as Windows formats a USB stick, so the tool must find the partition. Off: the image is the bare volume. |
-
 | Folder of your own pictures and videos | Optional. Every picture and video in it is also put on the image, under `Deleted media`, and deleted. The volume grows to fit, up to 1 GB of media. Files with the same bytes as another are left out and listed. |
 
 Use the last field to test deleted file recovery on real camera and phone files,
@@ -168,7 +168,7 @@ Besides any of your own, the image holds 21 media files and a few non-media file
 | --- | --- | --- |
 | Allocated | 9 files in nested folders, with long and short names; one picture and one video in two pieces | Reading the file system, following a fragmented chain |
 | Deleted | 5 deleted files whose data is in one piece | Recovering deleted entries |
-| Deleted and fragmented | 1 deleted file in two pieces | What a tool says when the chain is gone; no tool can rebuild it, so it is reported but not required |
+| Deleted and fragmented | 1 deleted file in two pieces | What a tool says when the chain is gone; no tool can rebuild it, so it is reported but not required. On NTFS the deleted record still lists every piece, so there it is required |
 | Unallocated | 6 files in free space with no directory entry | Carving |
 
 Formats are JPEG, PNG, GIF, BMP, WebP, AVI (Motion JPEG) and QuickTime MOV
@@ -176,13 +176,20 @@ Formats are JPEG, PNG, GIF, BMP, WebP, AVI (Motion JPEG) and QuickTime MOV
 file sits between the two pieces of each fragmented file, so a carver that
 reads straight through picks up the wrong bytes rather than zeros.
 
+On NTFS a deleted file is made as Windows leaves one: its MFT record is marked
+free, its name is gone from the folder, and its clusters are released. What
+these images do not hold: a deleted file small enough to sit inside its MFT
+record, one partly overwritten, alternate data streams, and compressed or
+encrypted files. The deletions follow published descriptions of NTFS and have
+not been compared with a drive deleted by Windows; use a seeded drive for that.
+
 The image's states are facts of how it was built and cannot be edited. The
 criteria can.
 
 ### Making a set from a seeded drive
 
-Use this for any file system the program cannot build (NTFS, exFAT, APFS,
-HFS+, ext4) or for a real device. The order matters: the files are recorded
+Use this for any file system the program cannot build (exFAT, APFS, HFS+,
+ext4), for NTFS as Windows itself writes it, or for a real device. The order matters: the files are recorded
 **before** they go on the drive.
 
 1. Put the pictures and videos for the test in a folder. Use files that
@@ -319,7 +326,7 @@ byte for a run to meet the criteria. Leave a box empty to report a group
 without requiring it. Press **Save changes**.
 
 A built set starts at 100% for allocated, deleted and unallocated files, and
-no requirement for deleted and fragmented. These are a starting point; the
+no requirement for deleted and fragmented on FAT32 (100% on NTFS). These are a starting point; the
 right bar is your lab's decision. Set it **before** the run, and record why in
 your procedures. Each record keeps a copy of the criteria in force when it ran.
 
@@ -512,8 +519,8 @@ program, using **Verify a record**, or with
 A suggested procedure, for adapting into your SOP:
 
 1. **Before a new release goes into casework**, run it against the lab's
-   reference sets: the built FAT32 set, and seeded sets for the file systems
-   and devices you see (NTFS, APFS, exFAT, phone media).
+   reference sets: the built FAT32 and NTFS sets, and seeded sets for the file systems
+   and devices you see (APFS, exFAT, phone media).
 2. **Set the criteria in advance**, in the SOP and in each set, and do not
    lower them after a run to make it pass.
 3. **Keep every record**, passed or not, and check the log
@@ -545,7 +552,7 @@ use `python -m ftv`.
 | `version` | The version and the code's fingerprint. |
 | `doctor` | What is installed, where the data folder is, and the signing key. |
 | `gui [--port N] [--no-browser]` | The interface. |
-| `build-reference --out FOLDER [--name N] [--size MiB] [--no-partition] [--media FOLDER]` | Builds a FAT32 reference set. `--media` also puts a folder's pictures and videos on it, deleted. |
+| `build-reference --out FOLDER [--filesystem NTFS] [--name N] [--size MiB] [--no-partition] [--media FOLDER]` | Builds a FAT32 reference set, or an NTFS one. `--media` also puts a folder's pictures and videos on it, deleted. |
 | `add-fme --program PATH` | Adds an FME profile. `--source --workdir CLONE` for FME from source. |
 | `run --reference SET --tool NAME [--note TEXT]` | A validation run. `--output FOLDER --stated-version V` for a tool run by hand. The passphrase is asked for, or read from `FTV_PASSPHRASE`. |
 | `verify FILE` | Checks a `record.json` or `report.html`. |
@@ -614,7 +621,7 @@ can still be checked by anyone who has them.
 | File | Data | Data folder | Opens the data folder. |
 | File | Help | Manual | Opens this manual. |
 | File | Help | Method and limits | What a run asserts, and what it does not show. |
-| Reference sets | Make | Build a test image | Builds a FAT32 reference set. |
+| Reference sets | Make | Build a test image | Builds a FAT32 or NTFS reference set. |
 | Reference sets | Make | From a seeded drive | Records a folder of files for a test drive. |
 | Reference sets | Make | Open a set | Adds a set from another folder. |
 | Reference sets | NIST | NIST test data | Downloads and checks NIST's CFReDS test images, and makes reference sets from them. |

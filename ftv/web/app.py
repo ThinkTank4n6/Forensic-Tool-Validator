@@ -173,15 +173,18 @@ def _creator() -> str:
 @app.post("/api/references/build")
 def ref_build():
     b = body()
-    name = (b.get("name") or "FAT32 reference (built)").strip()
+    filesystem = b.get("filesystem") or "FAT32"
+    if filesystem not in reference.BUILDERS:
+        return jsonify(error=f"no {filesystem} builder"), 400
+    name = (b.get("name") or "").strip() or f"{filesystem} reference (built)"
     folder = (b.get("folder") or "").strip() or reference.default_folder(name)
     size = int(b.get("size_mb") or 64)
     part = bool(b.get("partitioned", True))
 
     def work(job):
         job.update("Building the image and its media", 0.1)
-        ref = reference.build_fat32(folder, name=name, size_mb=size,
-                                    partitioned=part, creator=_creator(),
+        ref = reference.build_image(folder, name=name, size_mb=size,
+                                    partitioned=part, creator=_creator(), filesystem=filesystem,
                                     media_dir=(b.get("media_dir") or "").strip())
         reference.remember(ref["_path"])
         return reference.summary(ref)

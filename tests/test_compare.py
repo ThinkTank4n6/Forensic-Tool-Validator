@@ -15,7 +15,7 @@ from ftv import compare, fatbuilder, reference
 tmp = workdir("ftv-compare")
 print("test_compare: results are named for what they are")
 
-ref = reference.build_fat32(f"{tmp}/ref")
+ref = reference.build_image(f"{tmp}/ref")
 exp = {e["path"]: e for e in ref["expected"]}
 content = lambda s: reference.content_path(ref, s)
 

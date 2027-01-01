@@ -1,6 +1,6 @@
 [project]
 name = "forensic-tool-validator"
-version = "2027.1.6"
+version = "2027.1.7"
 description = "Black-box validation of forensic tools against reference images whose contents were recorded in advance, with signed records."
 readme = "README.md"
 license = {text = "MIT"}

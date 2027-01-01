@@ -18,7 +18,7 @@ and works with any tool that writes recovered files to a folder.
 ## What it does
 
 1. **Reference sets.** Two ways to make one:
-   - **Build a test image.** A FAT32 image, in an MBR partition as Windows
+   - **Build a test image.** A FAT32 or NTFS image, in an MBR partition as Windows
      formats a USB stick, every byte accounted for: allocated files in nested
      folders with long names; a picture and a video in two fragments; deleted
      files; a deleted file in two fragments; and files written to free space
@@ -115,7 +115,8 @@ python tests/runner.py
 
 Each test is a script that prints what it checked. `test_fatbuilder.py`
 reads every built image with a FAT32 reader written for the test from the
-specification, sharing no code with the builder. `test_fme.py` runs the real
+specification, sharing no code with the builder. `test_ntfsbuilder.py` reads
+the NTFS ones with The Sleuth Kit and NTFS-3G. `test_fme.py` runs the real
 FME when `FTV_FME_SOURCE` points at a clone of it (the CI job clones it).
 
 ## License

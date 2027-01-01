@@ -14,6 +14,7 @@ check that did not run is never reported as passed; nothing is called
 ```
 ftv/media_samples.py  test media that decodes; hand-written AVI and QuickTime
 ftv/fatbuilder.py     the FAT32 image and its ground truth
+ftv/ntfsbuilder.py    the NTFS image, with the same methods as the FAT32 one
 ftv/reference.py      reference sets: built, seeded, image attached, registry
 ftv/nist.py           NIST CFReDS data sets: fetch, check against published hashes, manifest
 ftv/nistref.py        NIST's layouts to reference sets, proved against the image
@@ -29,7 +30,7 @@ ftv/cli.py            the command line; no arguments opens the interface
 ```
 
 The arrow points one way: web → runner → compare/record/signing → reference
-→ fatbuilder → media_samples.
+→ ntfsbuilder → fatbuilder → media_samples.
 
 ## Rules
 
@@ -99,7 +100,8 @@ built image: change the builder, and that test is the proof it is still right.
   recovers none of them, and that says nothing about its deleted-file recovery.
 - The Windows build (`packaging/ftv.spec`) is exercised only by the release
   workflow; run its smoke steps after any packaging change.
-- Built sets are FAT32 only. exFAT or NTFS builders would need the same
-  independent-reader test as FAT32 has.
+- Built sets are FAT32 and NTFS. An exFAT builder would need the same
+  independent-reader test. The NTFS one has not been mounted by Windows, and
+  holds no resident, overwritten, compressed or encrypted files.
 - Trusted keys: a record shows its key's fingerprint, and the examiner
   publishes theirs. A list of a lab's trusted fingerprints is not built yet.
