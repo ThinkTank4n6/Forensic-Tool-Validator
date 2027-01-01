@@ -84,6 +84,10 @@ built image: change the builder, and that test is the proof it is still right.
 
 - NIST's `CarvingCreationAndAnalysis.zip` does not have the MD5 or SHA-1 its
   page publishes (seen January 1, 2027). It holds only scripts; nothing here needs it.
+- NIST's 2023 graphic files document never says that each image opens with 8
+  sectors of fill, or that a file ending on a sector boundary is padded with a
+  whole extra sector. `parse_graphic` allows for both; all 108 files are then
+  where it says.
 - `nistref.py` has not been run on the CFTT video images (12 GB compressed).
 - NIST's pages change on every fetch: its host adds a script. A saved page's
   hash shows the copy is unchanged, not that NIST's page is.

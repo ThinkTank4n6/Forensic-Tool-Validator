@@ -136,7 +136,7 @@ s = c.get("/api/state", headers=H).get_json()
 check("the log shows the run", s["log"][0]["seq"] == seq)
 n = c.get("/api/nist/state", headers=H).get_json()
 check("the NIST data sets are listed, none downloaded",
-      [d["id"] for d in n["datasets"]] == ["carving-reports", "carving-basic", "dfr"]
+      [d["id"] for d in n["datasets"]] == ["carving-reports", "carving-basic", "dfr", "carving-graphic"]
       and all(d["summary"] is None for d in n["datasets"]))
 check("NIST routes need the token", c.get("/api/nist/state").status_code == 403
       and c.post("/api/nist/fetch", json={"dataset": "dfr"}).status_code == 403)

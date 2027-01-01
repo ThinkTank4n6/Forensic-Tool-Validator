@@ -3,6 +3,19 @@
 Releases are numbered Year.Month.Build. The build counter orders releases and
 never resets.
 
+## v2027.1.6
+
+- **NIST's 2023 graphic files** (`carving-graphic`): eighteen images of GIF,
+  HEIC, TIFF, JPG, BMP and PNG pictures, whole, off the sector boundary, and
+  fragmented. NIST keeps the zip on Google Drive, so it is supplied by hand, and
+  the manifest says so. All 18 images make a set, and each of their 108 files is
+  found where NIST's document puts it.
+- **Build a test image** takes a folder of your own pictures and videos, puts
+  them on the image and deletes them (`build-reference --media`). NIST's deleted
+  file images hold only text, so this is how to test a tool that keeps only
+  media. Checked with NIST's 36 graphic originals: The Sleuth Kit returns all
+  36 byte for byte.
+
 ## v2027.1.5
 
 - **Reference sets from NIST's images** (`ftv/nistref.py`; Reference sets ›

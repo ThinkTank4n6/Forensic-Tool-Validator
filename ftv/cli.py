@@ -63,7 +63,8 @@ def cmd_build(args) -> int:
     folder = args.out or reference.default_folder(args.name)
     ref = reference.build_fat32(folder, name=args.name, size_mb=args.size,
                                 partitioned=not args.no_partition,
-                                creator=paths.settings().get("examiner", ""))
+                                creator=paths.settings().get("examiner", ""),
+                                media_dir=args.media)
     reference.remember(ref["_path"])
     s = reference.summary(ref)
     print(f"Reference set written to {s['folder']}")
@@ -241,6 +242,7 @@ def main(argv=None) -> int:
     b.add_argument("--out", default="")
     b.add_argument("--size", type=int, default=64, help="MiB, at least 40")
     b.add_argument("--no-partition", action="store_true")
+    b.add_argument("--media", default="", help="a folder of pictures and videos to put on it and delete")
     b.set_defaults(fn=cmd_build)
     r = sub.add_parser("run", help="validate a tool against a reference set")
     r.add_argument("--reference", required=True)

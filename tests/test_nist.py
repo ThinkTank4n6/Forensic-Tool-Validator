@@ -396,6 +396,23 @@ check("a PDF among the original files is an original, not a layout",
       nist._local_name("/FileCarving/TestFiles/Document/D1.pdf", "original") == ("originals/Document/D1.pdf", "original")
       and nist._local_name("/dfr-images/setup.pdf", "image") == ("layout/setup.pdf", "layout"))
 
+print("A set the examiner downloads and supplies")
+OWN = nist.CATALOG["carving-graphic"]["supplied"]["file"]
+before = len(HITS)
+try:
+    nist.fetch("carving-graphic", dest=f"{tmp}/own", net=NET, catalog=CAT)
+    check("without the zip, where to get it is said", False)
+except nist.NistError as exc:
+    check("without the zip, where to get it is said", "cfreds.nist.gov/all/NIST" in str(exc))
+os.makedirs(f"{tmp}/hand/deep")
+open(f"{tmp}/hand/deep/{OWN}", "wb").write(make_zip([("g/images/a.dd", IMG)]))
+r = nist.fetch("carving-graphic", dest=f"{tmp}/own", net=NET, catalog=CAT, local=f"{tmp}/hand")
+man = json.load(open(r["manifest"]))
+check("the zip is found, hashed and unpacked, and nothing is downloaded",
+      r["ok"] and len(HITS) == before and man["files"][0]["unpacked"][0]["sha256"] == sha256(IMG))
+check("the manifest does not claim it came from NIST's host",
+      man["files"][0]["status"] == "unpublished" and "supplied" in man["notes"][0] and "HTTPS" not in man["notes"][0])
+
 print("Refusals")
 for what, call in [
     ("a redirect to another host", lambda: NET.open(B + "redirect-away.html")),

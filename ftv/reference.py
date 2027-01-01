@@ -26,6 +26,7 @@ from ftv import fatbuilder, media_samples, paths
 from ftv.hashing import hash_file, walk_files
 
 FORMAT = "ftv-reference/1"
+MEDIA_LIMIT = 1_000_000_000        # bytes of a lab's own media on a built image
 STATES = ("allocated", "deleted", "deleted-fragmented", "unallocated",
           "unallocated-fragmented", "unallocated-incomplete")
 STATE_WORDS = {
@@ -122,14 +123,53 @@ def _new(folder: str, name: str, how: str, creator: str) -> dict:
     }
 
 
+def _media_in(folder: str) -> tuple[list[tuple[str, str, str, dict]], list[str]]:
+    """The pictures and videos in a folder, as (file, path below it, format,
+    hashes), and a note for each left out as a duplicate. Not silently
+    merged: a tool that stores identical bytes once would make one recovery
+    count for two expected files."""
+    if not os.path.isdir(folder):
+        raise ReferenceError(f"{folder} is not a folder")
+    found, seen, notes = [], {}, []
+    for path in walk_files(folder):
+        with open(path, "rb") as fh:
+            fmt = media_samples.sniff(fh.read(64))
+        if fmt is None:
+            continue                       # not media: not expected of a media tool
+        h = hash_file(path)
+        rel = "/" + os.path.relpath(path, folder).replace(os.sep, "/")
+        if h["sha256"] in seen:
+            notes.append("Left out, as the same bytes as a file already in the "
+                         f"set: {rel} has the same bytes as {seen[h['sha256']]}")
+            continue
+        seen[h["sha256"]] = rel
+        found.append((path, rel, fmt, h))
+    return found, notes
+
+
 def build_fat32(folder: str, name: str = "FAT32 reference (built)",
                 size_mb: int = 64, partitioned: bool = True,
-                creator: str = "") -> dict:
-    """A reference set whose image is built here, every byte accounted for."""
+                creator: str = "", media_dir: str = "") -> dict:
+    """A reference set whose image is built here, every byte accounted for.
+
+    Every picture and video in `media_dir` is also put on it and deleted,
+    and the volume is made larger by their size."""
+    media, duplicates = [], []
+    if media_dir:
+        found, duplicates = _media_in(media_dir)
+        if not found:
+            raise ReferenceError(f"no picture or video files found in {media_dir}")
+        media = [("/Deleted media" + rel, fmt, path) for path, rel, fmt, _ in found]
+        total = sum(h["size"] for *_, h in found)
+        # shortcut: the image is built in memory, stream it if larger sets are needed
+        if total > MEDIA_LIMIT:
+            raise ReferenceError(f"{media_dir} holds {total / 1e9:.1f} GB of media; "
+                                 f"the most a built image takes is 1 GB")
+        size_mb += total * 103 // 100 // 1024 ** 2 + 1     # 3% for the FATs and cluster ends
     ref = _new(folder, name, "built", creator)
     image = os.path.join(ref["_folder"], "image.dd")
     expected, contents = fatbuilder.build(image, size_mb=size_mb,
-                                          partitioned=partitioned)
+                                          partitioned=partitioned, media=media)
     store = os.path.join(ref["_folder"], "content")
     os.makedirs(store, exist_ok=True)
     for digest, data in contents:
@@ -143,10 +183,16 @@ def build_fat32(folder: str, name: str = "FAT32 reference (built)",
             "folders with long names; one allocated picture and one video in "
             "two fragments; deleted files, contiguous; one deleted file in two "
             "fragments; and files written to free space with no directory "
-            "entry. Every file's bytes are unique."),
+            "entry. Every file's bytes are unique."
+            + (f" {len(media)} files from {media_dir} were put on it and "
+               "deleted, contiguous." if media else "")),
         source={"path": "image.dd", "kind": "raw", **h, "hashed": now()},
         expected=expected,
     )
+    if media:
+        ref["seed_folder"] = os.path.abspath(media_dir)
+    if duplicates:
+        ref["seed_notes"] = duplicates
     save(ref)
     return ref
 
@@ -161,25 +207,13 @@ def from_seed(folder: str, seed_dir: str, name: str, creator: str = "",
     and copied into the set, so the record of what went on the drive is
     made before the drive is imaged, not reconstructed from it.
     """
-    if not os.path.isdir(seed_dir):
-        raise ReferenceError(f"{seed_dir} is not a folder")
+    found, duplicates = _media_in(seed_dir)
+    if not found:
+        raise ReferenceError(f"no picture or video files found in {seed_dir}")
     ref = _new(folder, name, "seeded drive", creator)
     store = os.path.join(ref["_folder"], "content")
     os.makedirs(store, exist_ok=True)
-    seen: dict[str, str] = {}
-    duplicates = []
-    for path in walk_files(seed_dir):
-        with open(path, "rb") as fh:
-            head = fh.read(64)
-        fmt = media_samples.sniff(head)
-        if fmt is None:
-            continue                       # not media: not expected of a media tool
-        h = hash_file(path)
-        rel = "/" + os.path.relpath(path, seed_dir).replace(os.sep, "/")
-        if h["sha256"] in seen:
-            duplicates.append(f"{rel} has the same bytes as {seen[h['sha256']]}")
-            continue
-        seen[h["sha256"]] = rel
+    for path, rel, fmt, h in found:
         shutil.copyfile(path, os.path.join(store, h["sha256"]))
         ref["expected"].append({
             "path": rel, "name": os.path.basename(path), "format": fmt,
@@ -188,17 +222,11 @@ def from_seed(folder: str, seed_dir: str, name: str, creator: str = "",
             "md5": h["md5"], "sha1": h["sha1"], "sha256": h["sha256"],
             "offset": None, "fragments": None,
         })
-    if not ref["expected"]:
-        shutil.rmtree(store, ignore_errors=True)
-        raise ReferenceError(f"no picture or video files found in {seed_dir}")
     ref["description"] = description or (
         f"Seeded drive. {len(ref['expected'])} files hashed from {seed_dir} "
         f"before they were copied to the drive.")
     if duplicates:
-        # Kept out, not silently merged: a tool that stores identical bytes
-        # once would make one recovery count for two expected files.
-        ref["seed_notes"] = ["Left out, as the same bytes as a file already "
-                             "in the set: " + d for d in duplicates]
+        ref["seed_notes"] = duplicates
     ref["seed_folder"] = os.path.abspath(seed_dir)
     save(ref)
     return ref

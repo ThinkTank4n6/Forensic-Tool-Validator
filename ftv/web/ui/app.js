@@ -367,7 +367,8 @@ $("build-go").onclick = async () => {
   try {
     const {job} = await api("/api/references/build", {
       name: $("build-name").value, folder: $("build-folder").value,
-      size_mb: Number($("build-size").value), partitioned: $("build-part").checked});
+      size_mb: Number($("build-size").value), partitioned: $("build-part").checked,
+      media_dir: $("build-media").value});
     closeModal("build-modal");
     const done = await watch(job);
     if (done.state !== "done") return toast(done.error, true);
@@ -426,9 +427,11 @@ async function renderNist() {
         <span class="pill ${d.publishes_hashes ? "ok" : "warn"}">${d.publishes_hashes ? "NIST publishes hashes" : "no hashes published by NIST"}</span></div>
       <div class="hint" style="margin:2px 0 6px;">${esc(d.about)}</div>
       <div class="hint">${here}</div>
+      ${d.supplied ? `<div class="path-row" style="margin-top:8px;"><input type="text" id="nist-local" placeholder="Folder holding ${esc(d.supplied)}" aria-label="Folder holding ${esc(d.supplied)}">
+        <button class="secondary" data-browse="nist-local" data-dirs="1">Browse…</button></div>` : ""}
       <div class="row" style="margin-top:8px;align-items:center;">
         <input type="text" data-only placeholder="all files, or a pattern such as dfr-0[1-5]-fat*  L0_*" style="flex:1;" aria-label="Which files of ${esc(d.title)}">
-        <button class="small" data-fetch>Download</button>
+        <button class="small" data-fetch>${d.supplied ? "Take the zip" : "Download"}</button>
         <button class="secondary small" data-refs title="Makes a reference set for each unpacked image that matches, from NIST's layout" ${s ? "" : "disabled"}>Make reference sets</button>
         <button class="secondary small" data-check ${s ? "" : "disabled"}>Check</button>
         <button class="secondary small" data-folder="${esc(d.folder)}" ${s ? "" : "disabled"}>Folder</button>
@@ -437,7 +440,8 @@ async function renderNist() {
   $("nist-list").querySelectorAll("[data-nist]").forEach(box => {
     const id = box.dataset.nist;
     box.querySelector("[data-fetch]").onclick = () => nistRun("/api/nist/fetch",
-      {dataset: id, only: box.querySelector("[data-only]").value, passphrase: $("nist-pass").value});
+      {dataset: id, only: box.querySelector("#nist-local") ? "" : box.querySelector("[data-only]").value,
+        local: (box.querySelector("#nist-local") || {}).value || "", passphrase: $("nist-pass").value});
     box.querySelector("[data-refs]").onclick = () => nistRun("/api/nist/reference",
       {dataset: id, only: box.querySelector("[data-only]").value});
     box.querySelector("[data-check]").onclick = () => nistRun("/api/nist/verify", {dataset: id});

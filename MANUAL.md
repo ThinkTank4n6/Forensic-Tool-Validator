@@ -156,7 +156,13 @@ its details, criteria and files.
 | Volume size | 64 MiB is enough; 40 MiB is the smallest that is FAT32 by the specification. |
 | In an MBR partition | On: the volume starts at sector 2048, as Windows formats a USB stick, so the tool must find the partition. Off: the image is the bare volume. |
 
-The image holds 21 media files and a few non-media files:
+| Folder of your own pictures and videos | Optional. Every picture and video in it is also put on the image, under `Deleted media`, and deleted. The volume grows to fit, up to 1 GB of media. Files with the same bytes as another are left out and listed. |
+
+Use the last field to test deleted file recovery on real camera and phone files,
+such as the HEIC and JPG originals in NIST's 2023 graphic files set. The image
+is then yours, not NIST's, and the record says it was built here.
+
+Besides any of your own, the image holds 21 media files and a few non-media files:
 
 | Group | What is there | What it tests |
 | --- | --- | --- |
@@ -202,15 +208,22 @@ document.
 ### NIST test data
 
 **Reference sets › NIST test data** downloads test images from NIST's CFReDS
-project, checks them, and writes a manifest. Three data sets are known:
+project, checks them, and writes a manifest. Four data sets are known:
 
 | Data set | What it is | Hashes published by NIST |
 | --- | --- | --- |
 | `carving-reports` | The dd images behind NIST's CFTT file carving test reports (graphic and video), their layouts, the original files and NIST's scripts | MD5 and SHA-1 |
 | `carving-basic` | Thirty basic carving images, levels L0 to L5, the layout page and the original files | None |
 | `dfr` | The deleted file recovery images for FAT, exFAT, NTFS, ext and HFS+, and NIST's layout document | None |
+| `carving-graphic` | Eighteen carving images from 2023: GIF, HEIC, TIFF, JPG, BMP and PNG, each whole on a sector boundary, whole off it, and fragmented, with the layout document and the original files | None |
 
-For each data set, press **Download**. To take only some files, type a
+NIST keeps `carving-graphic` on Google Drive, not on its own host, so this
+program does not download it. Download `file-carving-graphic-files-cftt-test-data.zip`
+from the links at cfreds.nist.gov/all/NIST/FileCarvingGraphicFiles, give the
+folder it is in, and press **Take the zip**. The manifest says it was supplied
+by hand. These images have no file system, so they test carving only.
+
+For each of the others data set, press **Download**. To take only some files, type a
 pattern first, such as `dfr-0[1-5]-fat*` or `L0_*`; several patterns can be
 separated by spaces. The sets are large, so start with a pattern.
 
@@ -236,7 +249,7 @@ Each file ends in one of these states:
 | hash-not-found | The page publishes hashes, but none was found for this file. Treated as a failure. |
 | changed | A file with no published hash differs from the copy first downloaded here. |
 
-Only `carving-reports` can be **verified**. For the other two, the manifest
+Only `carving-reports` can be **verified**. For `carving-basic` and `dfr`, the manifest
 says in words that NIST publishes no hashes; cite them as "downloaded from
 NIST's site on this date, with these hashes," not as verified against NIST.
 
@@ -268,7 +281,7 @@ image decides:
 
 | Data set | What is expected | How it is proved |
 | --- | --- | --- |
-| `carving-basic`, `carving-reports` | NIST's original files | Each fragment's bytes are found in an original file |
+| `carving-basic`, `carving-reports`, `carving-graphic` | NIST's original files | Each fragment's bytes are found in an original file |
 | `dfr` | The deleted files NIST's document lists, if all their sectors survive | Every sector carries a label NIST wrote: file name, folder, sector number |
 
 The set's details, and every report made with it, list:
@@ -532,7 +545,7 @@ use `python -m ftv`.
 | `version` | The version and the code's fingerprint. |
 | `doctor` | What is installed, where the data folder is, and the signing key. |
 | `gui [--port N] [--no-browser]` | The interface. |
-| `build-reference --out FOLDER [--name N] [--size MiB] [--no-partition]` | Builds a FAT32 reference set. |
+| `build-reference --out FOLDER [--name N] [--size MiB] [--no-partition] [--media FOLDER]` | Builds a FAT32 reference set. `--media` also puts a folder's pictures and videos on it, deleted. |
 | `add-fme --program PATH` | Adds an FME profile. `--source --workdir CLONE` for FME from source. |
 | `run --reference SET --tool NAME [--note TEXT]` | A validation run. `--output FOLDER --stated-version V` for a tool run by hand. The passphrase is asked for, or read from `FTV_PASSPHRASE`. |
 | `verify FILE` | Checks a `record.json` or `report.html`. |

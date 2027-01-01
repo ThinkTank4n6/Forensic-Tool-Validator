@@ -8,11 +8,13 @@ every expected file is checked against the bytes on the image.
 """
 
 import hashlib
+import os
+import shutil
 import struct
 
 from _util import check, done, workdir
 
-from ftv import reference
+from ftv import media_samples, reference
 
 tmp = workdir("ftv-fat")
 print("test_fatbuilder: the image matches its record")
@@ -156,6 +158,35 @@ check("a copy of every expected file is kept",
 states = {e["state"] for e in ref["expected"]}
 check("all four states a built set has are present",
       states == {"allocated", "deleted", "deleted-fragmented", "unallocated"}, str(states))
+
+mine = f"{tmp}/mine"
+os.makedirs(f"{mine}/trip")
+for i in range(60):           # more entries than the 128 a folder starts with room for
+    with open(f"{mine}/trip/a picture with a long name {i:02}.jpg", "wb") as fh:
+        fh.write(media_samples.make("jpeg", 500 + i))
+shutil.copy(f"{mine}/trip/a picture with a long name 00.jpg", f"{mine}/copy.jpg")
+with open(f"{mine}/phone.heic", "wb") as fh:
+    fh.write(b"\0\0\0\x18ftypheic" + os.urandom(3_000_000))
+own = reference.build_fat32(f"{tmp}/own", media_dir=mine)
+with open(reference.source_path(own), "rb") as fh:
+    disk = fh.read()
+vol = disk[2048 * 512:]
+fatsz, root = struct.unpack("<I", vol[36:40])[0], struct.unpack("<I", vol[44:48])[0]
+fat = struct.unpack(f"<{fatsz * 128}I", vol[rsvd * bps:(rsvd + fatsz) * bps])
+data0 = (rsvd + nfats * fatsz) * bps
+files = {}
+walk(root, "")
+mine_e = [e for e in own["expected"] if e["path"].startswith("/Deleted media/")]
+check("a lab's own pictures: all on it once, the duplicate left out and said",
+      len(mine_e) == 61 and len(own["expected"]) == 82 and len(own["seed_notes"]) == 1, str(len(mine_e)))
+check("each is a deleted entry, its chain released, its bytes whole",
+      all((f := files.get(e["path"])) and f["deleted"] and fat[f["cluster"]] == 0 and hashlib.sha256(
+          vol[data0 + (f["cluster"] - 2) * csize:][:f["size"]]).hexdigest() == e["sha256"] for e in mine_e))
+try:
+    reference.build_fat32(f"{tmp}/none", media_dir=f"{tmp}/ref/content/none")
+    check("a folder that is not there is refused before anything is written", False)
+except reference.ReferenceError:
+    check("a folder that is not there is refused before anything is written", not os.path.exists(f"{tmp}/none"))
 
 flat = reference.build_fat32(f"{tmp}/flat", partitioned=False)
 with open(reference.source_path(flat), "rb") as fh:

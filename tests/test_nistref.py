@@ -42,6 +42,24 @@ def dataset(name, files, unpacked, pages=()):
     return folder
 
 
+def pdf(text):
+    """The smallest PDF that says this, a line at a time, so that pypdf
+    itself is what reads it."""
+    body = "BT /F1 8 Tf 10 TL 20 780 Td\n" + "".join(
+        "({}) Tj T*\n".format(x.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)"))
+        for x in text.splitlines()) + "ET"
+    objs = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+            f"<</Length {len(body)}>>stream\n{body}\nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Courier>>"]
+    out, at = b"%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        at.append(len(out))
+        out += f"{i} 0 obj{o}endobj\n".encode()
+    start = len(out)
+    out += b"xref\n0 6\n0000000000 65535 f \n" + "".join(f"{a:010d} 00000 n \n" for a in at).encode()
+    return out + f"trailer<</Size 6/Root 1 0 R>>\nstartxref\n{start}\n%%EOF".encode()
+
+
 def expected(made, image):
     ref = reference.load(next(m["path"] for m in made["made"] if m["image"] == image))
     return ref, {e["name"]: e for e in ref["expected"]}
@@ -108,6 +126,41 @@ check("a file 1 to 511 bytes into its sector is found, at its byte",
       by["a.jpg"]["offset"] == S + 1 and by["b.bmp"]["state"] == "unallocated" and len(by) == 2)
 
 # -- deleted file recovery -------------------------------------------------------
+print("The 2023 graphic files document")
+W, X = b"GIF89a" + os.urandom(S * 4 - 6), b"GIF89a" + os.urandom(S * 3 + 14)     # W ends on a sector
+LEAD, GAP = FILL * 2, b"\xb9" * S
+GDOC = """Layout for Contiguous Image of GIF Files 304
+Chunk Source_file Bytes Spill Blocks % Fill_Blocks
+0 w.gif 2,048 0 4 100.00 1
+2 x.gif 1,556 20 4 100.00 2
+Layout for Non-Aligned on Clusters Image (Offset 313 bytes) of GIF Files 317
+Chunk Source_file Bytes Spill Blocks % Fill_Blocks
+0 w.gif 2,048 0 4 100.00 1
+graphic file carving test data draft 1.docx 13 of 14 9/13/23 9:07:00 AM
+Chunk Source_file Bytes Spill Blocks % Fill_Blocks
+2 x.gif 1,556 20 4 100.00 2
+Layout for Fragmented in Order Image of GIF Files 330
+Chunk Seq Source_file Bytes Spill Blocks % Fill_Blocks
+0 1 w.gif 1,024 0 2 50.00 3
+2 2 w.gif 1,024 0 2 50.00 1
+4 1 x.gif 512 0 1 33.00 2
+6 2 x.gif 1,044 20 3 67.00 1
+"""
+whole = W + b"\0" * S + GAP + pad(X) + GAP * 2
+in_bits = (W[:1024] + GAP * 3 + W[1024:] + b"\0" * S + GAP + X[:512] + GAP * 2 + pad(X[512:]) + GAP)
+Z = "graphic/"
+got = nistref.build("carving-graphic", dest=f"{tmp}/refs", data=dataset("gfx", {}, {
+    Z + "draft 1.pdf": pdf(GDOC), Z + "source/w.gif": W, Z + "source/x.gif": X, Z + "source/._w.gif": b"mac",
+    Z + "images/._image-contig-gif.dd": b"mac", Z + "images/image-contig-gif.dd": LEAD + whole,
+    Z + "images/image-non-gif.dd": LEAD + GAP[:313] + whole + GAP[313:],
+    Z + "images/image-frag-gif.dd": LEAD + in_bits}))
+for image, state in (("contig", "unallocated"), ("non", "unallocated"), ("frag", "unallocated-fragmented")):
+    ref, by = expected(got, f"image-{image}-gif")
+    check(f"{image}: both pictures are where the document's lengths put them",
+          {n: (e["sha256"], e["state"]) for n, e in by.items()} == {"w.gif": (sha(W), state), "x.gif": (sha(X), state)}
+          and not ref["layout_notes"], str([(e["name"], e["state"], e["size"], e["extents"]) for e in ref["expected"]]))
+check("macOS's ._ files are neither images nor originals", len(got["made"]) == 3 and not got["skipped"])
+
 print("The deleted file recovery document")
 
 
@@ -162,24 +215,6 @@ Frag.TXT   17 - 18   22 - 23
 33 Test Image fat-15
 Partition Table Layout
 """
-
-
-def pdf(text):
-    """The smallest PDF that says this, a line at a time, so that pypdf
-    itself is what reads it."""
-    body = "BT /F1 8 Tf 10 TL 20 780 Td\n" + "".join(
-        "({}) Tj T*\n".format(x.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)"))
-        for x in text.splitlines()) + "ET"
-    objs = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
-            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
-            f"<</Length {len(body)}>>stream\n{body}\nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Courier>>"]
-    out, at = b"%PDF-1.4\n", []
-    for i, o in enumerate(objs, 1):
-        at.append(len(out))
-        out += f"{i} 0 obj{o}endobj\n".encode()
-    start = len(out)
-    out += b"xref\n0 6\n0000000000 65535 f \n" + "".join(f"{a:010d} 00000 n \n" for a in at).encode()
-    return out + f"trailer<</Size 6/Root 1 0 R>>\nstartxref\n{start}\n%%EOF".encode()
 
 
 folder = dataset("dfr", {"layout/setup-july-10-2012.pdf": pdf(DOC)},

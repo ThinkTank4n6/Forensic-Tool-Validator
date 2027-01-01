@@ -9,6 +9,8 @@ look for; the image's own bytes decide.
 
 - **Carving images.** Each fragment's bytes are found in one of NIST's
   original files. What is expected is the original file, byte for byte.
+  The 2023 graphic files document gives lengths and not sectors, so a
+  fragment's place is the sum of what comes before it.
 - **DFR images.** NIST publishes no originals, but wrote a label into every
   sector: the file's name, its folder and the sector's number in the file.
   A deleted file is expected only if every one of its sectors is still in
@@ -316,6 +318,29 @@ def parse_profile(text: str) -> list:
     return out
 
 
+_GRAPHIC = re.compile(r"^Layout for (Contiguous|Non-Aligned|Fragmented)\b.* of ([A-Z]+) Files")
+_CHUNK = re.compile(r"^\d+ (?:\d+ )?(\S+\.\w+) ([\d,]+) \d+ ([\d,]+) [\d.]+ (\d+)\s*$")
+
+
+def parse_graphic(text: str) -> dict:
+    """The same rows by image from the 2023 graphic files document, which
+    gives each fragment's length and the fill after it, but not its sector.
+    Every image opens with 8 sectors of fill the document does not mention.
+    Checked on January 1, 2027: every row of all 18 is then where it says."""
+    out: dict = {}
+    rows, at = None, 0
+    for line in text.splitlines():
+        if m := _GRAPHIC.match(line):
+            how = {"Contiguous": "contig", "Non-Aligned": "non", "Fragmented": "frag"}[m[1]]
+            rows, at = out.setdefault(f"image-{how}-{m[2].lower()}", []), 8
+        elif rows is not None and (m := _CHUNK.match(line)):
+            if rows and rows[-1][0] != m[1] and rows[-1][1] % SECTOR == 0:
+                at += 1       # a file that ends on a sector boundary was padded with a whole sector
+            rows.append((m[1], _number(m[2]), at))
+            at += _number(m[3]) + int(m[4])
+    return out
+
+
 def _find(originals: dict, piece: bytes, named: str) -> tuple | None:
     """(original, offset) holding these bytes, the named file tried first."""
     for path in sorted(originals, key=lambda p: os.path.basename(p).lower() != named.lower()):
@@ -438,6 +463,11 @@ def _members(folder: str, man: dict) -> dict:
     return {k: v for k, v in out.items() if os.path.isfile(os.path.join(folder, *k.split("/")))}
 
 
+def _mac(rel: str) -> bool:
+    """macOS's own files in a zip: ._image.dd is not an image."""
+    return os.path.basename(rel).startswith(".")
+
+
 def _load(folder: str, members: dict, paths_: list) -> dict:
     """Original files' bytes, each checked against the data set's manifest."""
     out = {}
@@ -472,6 +502,14 @@ def _layouts(dataset: str, folder: str, man: dict, members: dict):
             rows = parse_layout_page(fh.read())
         return rows, {k: page["saved_as"] for k in rows}, \
             [r for r in members if r.startswith("files/originals/")]
+    if dataset == "carving-graphic":
+        rel = next((r for r in members if r.endswith(".pdf") and not _mac(r)), None)
+        if rel is None:
+            raise LayoutError("NIST's layout document is not in the zip")
+        if sha256_file(real(rel)) != members[rel]["sha256"]:
+            raise LayoutError(f"{rel} has changed since it was unpacked")
+        rows = parse_graphic(_pdf_text(real(rel)))
+        return rows, {k: rel for k in rows}, [r for r in members if "/source/" in r and not _mac(r)]
     rows, source = {}, {}
     for rel in members:
         if rel.endswith("-ip.txt") and not os.path.basename(rel).startswith("._"):
@@ -492,7 +530,7 @@ def build(dataset: str, only=None, data: str = "", dest: str = "", creator: str 
         raise LayoutError(f"{folder} holds no dataset.json; fetch the data set first")
     members = _members(folder, man)
     patterns = [p.lower().removesuffix(".bz2") for p in (only or []) if p.strip()]
-    images = [r for r in sorted(members) if r.startswith("unpacked/") and r.endswith(".dd")
+    images = [r for r in sorted(members) if r.startswith("unpacked/") and r.endswith(".dd") and not _mac(r)
               and (not patterns or any(fnmatch.fnmatch(os.path.basename(r).lower(), p)
                                        or fnmatch.fnmatch(os.path.basename(r)[:-3].lower(), p)
                                        for p in patterns))]

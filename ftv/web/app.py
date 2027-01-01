@@ -181,7 +181,8 @@ def ref_build():
     def work(job):
         job.update("Building the image and its media", 0.1)
         ref = reference.build_fat32(folder, name=name, size_mb=size,
-                                    partitioned=part, creator=_creator())
+                                    partitioned=part, creator=_creator(),
+                                    media_dir=(b.get("media_dir") or "").strip())
         reference.remember(ref["_path"])
         return reference.summary(ref)
     return jsonify(job=jobs.start("build", f"Building {name}", work).view())
@@ -310,7 +311,7 @@ def nist_fetch():
         return jsonify(error="no such data set"), 400
     only = [p.strip() for p in str(b.get("only") or "").replace(",", " ").split() if p.strip()]
     job = jobs.start("nist", f"Fetching {dataset}", lambda j: nist.fetch(
-        dataset, only=only, recheck=bool(b.get("recheck")),
+        dataset, only=only, recheck=bool(b.get("recheck")), local=(b.get("local") or "").strip(),
         passphrase=b.get("passphrase") or "", job=j))
     return jsonify(job=job.view())
 

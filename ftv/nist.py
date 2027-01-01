@@ -1,6 +1,7 @@
 """NIST CFReDS test data: fetched, checked, and written down.
 
-Three of NIST's public data sets are known here. For each, the files to
+Four of NIST's public data sets are known here. One the examiner downloads
+and supplies, as NIST keeps it on Google Drive. For the rest, the files to
 fetch are read from NIST's own page at the time of the fetch, never from
 a list kept in this program, and so are the hashes NIST publishes. The
 page itself is saved beside the files with its own hash, so a manifest
@@ -94,6 +95,18 @@ CATALOG = {
              "links": r"/dfr-images/[^/]+\.(?:dd\.bz2|pdf)$"},
         ],
     },
+    "carving-graphic": {
+        "title": "File carving graphic files (2023), with HEIC",
+        "about": "Eighteen dd images of GIF, HEIC, TIFF, JPG, BMP and PNG pictures, "
+                 "each whole on a sector boundary, whole off it, and fragmented; "
+                 "NIST's layout document; and the original files. NIST keeps the zip "
+                 "on Google Drive, so download it yourself from the links at "
+                 "cfreds.nist.gov/all/NIST/FileCarvingGraphicFiles.",
+        "publishes_hashes": False,
+        "pages": [],
+        "supplied": {"file": "file-carving-graphic-files-cftt-test-data.zip",
+                     "url": "https://cfreds.nist.gov/all/NIST/FileCarvingGraphicFiles"},
+    },
 }
 
 STATUS_WORDS = {
@@ -112,6 +125,12 @@ UNPUBLISHED_NOTE = (
     "on this machine when each file was first downloaded over HTTPS from NIST's "
     "host. They show that a file has not changed since; they do not show that it "
     "is the file NIST published.")
+
+SUPPLIED_NOTE = (
+    "NIST publishes no hash for this file and does not keep it on its own host. It was "
+    "downloaded by hand and supplied to this program, which did not see where it came "
+    "from. The hashes show that it has not changed since; they do not show that it is "
+    "the file NIST published.")
 
 
 class NistError(Exception):
@@ -350,6 +369,9 @@ def discover(dataset: str, folder: str, net: Net, catalog=CATALOG,
                 raise NistError(f"two different links on NIST's pages would both be "
                                 f"kept as {rel}: {files[rel]['url']} and {full}")
             files[rel] = {"name": rel, "url": full, "role": role, "listed_on": url}
+    if own := ds.get("supplied"):
+        files[own["file"]] = {"name": own["file"], "url": own["url"], "role": "archive",
+                              "listed_on": own["url"]}
     return {"pages": pages, "files": files, "published": published,
             "conflicts": conflicts, "refused": sorted(set(refused))}
 
@@ -595,7 +617,8 @@ def _fetch(dataset, folder, only, do_unpack, recheck, local, passphrase, job, ne
         "created": old.get("created") or now(),
         "harness": {"name": NAME, "version": version()},
         "pages": found["pages"], "links_refused": found["refused"],
-        "notes": [] if ds["publishes_hashes"] else [UNPUBLISHED_NOTE],
+        "notes": [] if ds["publishes_hashes"] else
+                 [SUPPLIED_NOTE if ds.get("supplied") else UNPUBLISHED_NOTE],
         "files": [],
     }
     todo = sorted(found["files"])
@@ -647,6 +670,9 @@ def _fetch(dataset, folder, only, do_unpack, recheck, local, passphrase, job, ne
             job.update(f"Copying {base}", span[0])
             shutil.copyfile(src, target)
             entry["http"] = {"taken_from": src}
+        elif ds.get("supplied"):
+            raise NistError(f"NIST does not keep {base} on its own host. Download it from "
+                            f"{link['url']} and give the folder it is in.")
         else:
             entry["http"] = _download(net, link["url"], target, job, base,
                                       (span[0], span[0] + (span[1] - span[0]) * 0.8))
@@ -748,6 +774,7 @@ def status(catalog=CATALOG) -> list[dict]:
         man = load_manifest(folder) if os.path.isdir(folder) else None
         out.append({"id": key, "title": ds["title"], "about": ds["about"],
                     "publishes_hashes": ds["publishes_hashes"],
+                    "supplied": (ds.get("supplied") or {}).get("file", ""),
                     "pages": [p["url"] for p in ds["pages"]], "folder": folder,
                     "summary": (man or {}).get("summary"),
                     "updated": (man or {}).get("updated"),

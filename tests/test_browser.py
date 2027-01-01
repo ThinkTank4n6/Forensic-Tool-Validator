@@ -93,13 +93,14 @@ with sync_playwright() as p:
     page.click('.ribbon-item:has-text("NIST test data")')
     page.wait_for_selector("#nist-list [data-nist]")
     check("the NIST window lists the three data sets, with a Download each",
-          page.locator("#nist-list [data-nist]").count() == 3
-          and page.locator("#nist-list [data-fetch]").count() == 3)
+          page.locator("#nist-list [data-nist]").count() == 4
+          and page.locator("#nist-list [data-fetch]").count() == 4)
     check("only one is marked as having hashes published by NIST",
-          page.locator("#nist-list .pill.ok").count() == 1 and page.locator("#nist-list .pill.warn").count() == 2)
+          page.locator("#nist-list .pill.ok").count() == 1 and page.locator("#nist-list .pill.warn").count() == 3)
     check("Check and Make reference sets are off for a set not downloaded",
-          page.locator("#nist-list [data-check][disabled]").count() == 3
-          and page.locator("#nist-list [data-refs][disabled]").count() == 3)
+          page.locator("#nist-list [data-check][disabled]").count() == 4
+          and page.locator("#nist-list [data-refs][disabled]").count() == 4)
+    check("the set NIST keeps elsewhere asks for its folder", page.locator("#nist-local").count() == 1)
     page.keyboard.press("Escape")
 
     page.click('[data-ribbon="validate"]')
